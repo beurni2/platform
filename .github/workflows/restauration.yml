@@ -1,0 +1,249 @@
+name: restauration
+
+# RESTAURATION — bring the fund book back to an earlier moment, with
+# Cloudflare's own 30-day restore (Execution Contract §7.4: « point-in-time
+# recovery · Durable Object recovery »). docs/runbooks/RESTAURATION.md says
+# when and how, in plain words: read it first.
+#
+# For a disaster that damaged the whole book (a bad release, a bug), never to
+# change or undo one claim or one payment: « Ops never edits the ledger »
+# still stands for every single record.
+#
+#   · regarder   — reads the book's bookmark now, and with an instant the
+#                  bookmark of that moment. Changes nothing. Always first.
+#   · restaurer  — schedules the rewind to « marque », prints « retour » (the
+#                  bookmark that undoes it), restarts the book so the rewind
+#                  happens now, then reads its bookmark again.
+#   · redemarrer — restarts the book alone.
+#
+# THE KEY lives for this run only: made here, written on the Worker as
+# RESTAURATION_CLE, used, and ALWAYS deleted at the end. No other key or
+# setting is written.
+#
+# THE NAME of the book is read from the event file and masked at once: an
+# `env:` value is printed in the step header before a mask can apply.
+#
+# Only from main's newest green commit (the guard), only once the founder
+# approves the run (`production`). Each run writes two versions of the live
+# Worker with the same code (the key put, then the key delete): right after a
+# run, « the version before the current one » in the rollback workflow is this
+# run's, not the previous release.
+
+on:
+  workflow_dispatch:
+    inputs:
+      classe:
+        description: "Which book"
+        required: true
+        type: choice
+        options:
+          - FONDS
+      nom:
+        description: "The book's name (see the runbook)"
+        required: true
+        type: string
+      action:
+        description: "regarder first; restaurer only with a marque that regarder gave"
+        required: true
+        type: choice
+        options:
+          - regarder
+          - restaurer
+          - redemarrer
+      instant:
+        description: "With regarder only: a moment in the last 30 days, in UTC (2026-11-28T09:30:00Z)"
+        required: false
+        type: string
+      marque:
+        description: "With restaurer only: the bookmark to go back to"
+        required: false
+        type: string
+
+# `actions: read` is for the guard alone: it asks GitHub whether ci is green
+# on this commit.
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: restauration
+  cancel-in-progress: false
+
+jobs:
+  restauration:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Nothing changes live until the founder approves this run.
+    environment: production
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Only a commit green in ci can go live
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/deploy-only-main.sh
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0 (what the moving v4 resolves to)
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+      # A line break would end the mask command and print the rest in clear,
+      # so a name that holds one is refused before anything prints it.
+      - name: Read the book's name from the event file and mask it
+        run: |
+          node -e '
+            const ev = JSON.parse(require("fs").readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
+            const nom = ev.inputs && ev.inputs.nom;
+            if (typeof nom !== "string" || nom.length === 0 || nom.length > 200 || /[\u0000-\u001f\u007f]/.test(nom)) {
+              console.log("::error::the name must be 1 to 200 characters with no line break (it is not printed here)");
+              process.exit(1);
+            }
+            console.log("::add-mask::" + nom.replace(/%/g, "%25"));
+          '
+      # The deploy tool comes from the lock file (wrangler 4.130.0); the
+      # platform-contracts grant is the scoped one ci.yml explains.
+      - name: Install (frozen lockfile) with a scoped platform-contracts grant, discarded after
+        env:
+          GIT_CONFIG_GLOBAL: ${{ runner.temp }}/platform-contracts.gitconfig
+          PLATFORM_CONTRACTS_READ_TOKEN: ${{ secrets.PLATFORM_CONTRACTS_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -n "${PLATFORM_CONTRACTS_READ_TOKEN}" ]; then
+            B="https://x-access-token:${PLATFORM_CONTRACTS_READ_TOKEN}@github.com/beurni2/platform-contracts"
+            git config --global url."$B".insteadOf "https://github.com/beurni2/platform-contracts"
+            git config --global --add url."$B".insteadOf "git@github.com:beurni2/platform-contracts"
+            git config --global --add url."$B".insteadOf "ssh://git@github.com/beurni2/platform-contracts"
+          fi
+          trap 'rm -f "$GIT_CONFIG_GLOBAL"' EXIT
+          pnpm install --frozen-lockfile
+      # The key is a shell variable of this one step: it never crosses steps.
+      # It reaches curl through a header file, never an argument.
+      - name: Write a key for this run, wait for the door, then act
+        working-directory: services/protection-service
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACTION: ${{ inputs.action }}
+          INSTANT: ${{ inputs.instant }}
+          MARQUE: ${{ inputs.marque }}
+          BASE_0: ${{ vars.PROTECTION_BASE }}
+        run: |
+          set -euo pipefail
+          BASE="${BASE_0%/}"
+          [ -n "$BASE" ] || { echo "::error::PROTECTION_BASE is empty: the Worker's address is unknown"; exit 1; }
+          HDR="$(mktemp)"; BODY="$(mktemp)"; OUT="$(mktemp)"
+          trap 'rm -f "$HDR" "$BODY" "$OUT"' EXIT
+          CLE="$(openssl rand -hex 32)"
+          echo "::add-mask::$CLE"
+          printf 'Authorization: Bearer %s\n' "$CLE" > "$HDR"
+          printf '%s' "$CLE" | pnpm exec wrangler secret put RESTAURATION_CLE
+          # The body, built from the event file and this step's env, never from a shell string.
+          corps() {
+            A="$1" X="${2:-}" node -e '
+              const ev = JSON.parse(require("fs").readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
+              const b = { classe: ev.inputs.classe, nom: ev.inputs.nom, action: process.env.A };
+              if (process.env.A === "regarder" && process.env.X !== "") b.instant = process.env.X;
+              if (process.env.A === "restaurer") b.marque = process.env.X;
+              process.stdout.write(JSON.stringify(b));
+            ' > "$BODY"
+          }
+          porte() {
+            corps "$1" "${2:-}"
+            CODE="$(curl -sS -m 30 -o "$OUT" -w '%{http_code}' -X POST -H @"$HDR" -H 'Content-Type: application/json' --data-binary @"$BODY" "$BASE/ops/restauration")" || CODE=000
+          }
+          # Prints a bookmark field of the answer, or nothing.
+          champ() {
+            node -e 'try { const v = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))[process.argv[2]]; console.log(typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{8}-[0-9a-f]{8}-[0-9a-f]{32}$/.test(v) ? v : ""); } catch { console.log(""); }' "$OUT" "$1"
+          }
+          # Prints the door's machine words (raison, champ), never anything else.
+          raison() {
+            node -e 'try { const b = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); const w = (v) => (typeof v === "string" && /^[a-z_]{1,40}$/.test(v) ? v : "-"); console.log(`${w(b.raison)} ${w(b.champ)}`); } catch { console.log("-"); }' "$OUT"
+          }
+
+          # A Worker version propagates; it does not switch.
+          DEADLINE=$(( $(date +%s) + 90 ))
+          while :; do
+            porte regarder
+            if [ "$CODE" != "401" ] && [ "$CODE" != "000" ]; then break; fi
+            if [ "$(date +%s)" -ge "$DEADLINE" ]; then
+              echo "::error::after 90 s the door still refuses this run's key (HTTP $CODE). Is this release deployed? Nothing was changed."
+              exit 1
+            fi
+            sleep 5
+          done
+          [ "$CODE" = 200 ] || { echo "::error::the door answered HTTP $CODE ($(raison)). Nothing was changed."; exit 1; }
+          AVANT="$(champ maintenant)"
+
+          case "$ACTION" in
+          regarder)
+          porte regarder "$INSTANT"
+          [ "$CODE" = 200 ] || { echo "::error::regarder answered HTTP $CODE ($(raison)). Nothing was changed."; exit 1; }
+          echo "maintenant: $(champ maintenant)"
+          if [ -n "$INSTANT" ]; then echo "aInstant ($INSTANT): $(champ aInstant)"; fi
+          ;;
+          restaurer)
+          [ -n "$MARQUE" ] || { echo "::error::restaurer needs a marque: run regarder first. Nothing was changed."; exit 1; }
+          [ -n "$AVANT" ] || { echo "::error::the door gave no bookmark for now, so a rewind could not be cancelled. Nothing was changed."; exit 1; }
+          echo "maintenant (before the rewind): $AVANT"
+          porte restaurer "$MARQUE"
+          if [ "$CODE" != 200 ]; then
+            # Only a refusal is sure: a lost or failed answer may come after the rewind was set.
+            case "$CODE" in
+            4??) echo "::error::restaurer answered HTTP $CODE ($(raison)). Nothing was scheduled." ;;
+            *) echo "::error title=The rewind may be set::(HTTP $CODE) the answer was lost, so the book may rewind at its next restart. To cancel it, run this again with action restaurer and marque $AVANT (the book just before this run): that run restarts the book, and if it cannot, run redemarrer." ;;
+            esac
+            exit 1
+          fi
+          RETOUR="$(champ retour)"
+          if [ -z "$RETOUR" ]; then
+            echo "::error title=The rewind is set but no undo bookmark came back::the book was not restarted. To cancel the rewind, run this again with action restaurer and marque $AVANT (the book just before this run)."
+            exit 1
+          fi
+          echo "retour: $RETOUR"
+          echo "to undo, run this again with action restaurer and marque $RETOUR"
+          porte redemarrer
+          if [ "$CODE" != "202" ]; then
+            echo "::error title=The rewind is scheduled but the book did not restart::(HTTP $CODE) it will happen at the book's next restart, whenever that is. To cancel it, run this again with action restaurer and marque $RETOUR. To make it happen now, run this again with action redemarrer."
+            exit 1
+          fi
+          DEADLINE=$(( $(date +%s) + 30 ))
+          until porte regarder && [ "$CODE" = 200 ]; do
+            if [ "$(date +%s)" -ge "$DEADLINE" ]; then echo "::error::the book restarted but does not answer regarder (HTTP $CODE)"; exit 1; fi
+            sleep 3
+          done
+          echo "maintenant (after the rewind): $(champ maintenant)"
+          ;;
+          redemarrer)
+          porte redemarrer
+          [ "$CODE" = "202" ] || { echo "::error::redemarrer answered HTTP $CODE ($(raison))"; exit 1; }
+          echo "the book restarted"
+          ;;
+          esac
+
+      # ALWAYS, whatever happened above: the key leaves the Worker, and the
+      # run is green only once the Worker's own list no longer holds it.
+      - name: ALWAYS — delete this run's key from the Worker, and check it is gone
+        if: always()
+        working-directory: services/protection-service
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -uo pipefail
+          if [ ! -x node_modules/.bin/wrangler ]; then
+            echo "The deploy tool was never installed in this run, so this run never wrote the key. Nothing to delete."
+            exit 0
+          fi
+          L="$(mktemp)"
+          if ! pnpm exec wrangler secret list > "$L" 2>&1; then
+            rm -f "$L"
+            echo "::error title=The restore key may still be on the Worker::its list of keys could not be read. Delete RESTAURATION_CLE by hand: Cloudflare dashboard → Workers & Pages → protection-service → Settings → Variables and Secrets."
+            exit 1
+          fi
+          if grep -q '"name": *"RESTAURATION_CLE"' "$L"; then
+            printf 'y\n' | pnpm exec wrangler secret delete RESTAURATION_CLE
+          fi
+          if ! pnpm exec wrangler secret list > "$L" 2>&1 || grep -q '"name": *"RESTAURATION_CLE"' "$L"; then
+            rm -f "$L"
+            echo "::error title=The restore key is still on the Worker::delete RESTAURATION_CLE by hand: Cloudflare dashboard → Workers & Pages → protection-service → Settings → Variables and Secrets."
+            exit 1
+          fi
+          rm -f "$L"
+          echo "RESTAURATION_CLE is not on the Worker: the door is shut."

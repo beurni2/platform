@@ -74,6 +74,7 @@ import {
   isFundAdmissibleFaultClass,
   type ClaimState,
 } from '../src/fund-core.js';
+import { RESTAURATION_PREFIX, repondreRestauration } from './restauration.js';
 
 export const FONDS_BOOK_NAME = 'fonds-de-protection';
 export const FONDS_ACTOR = 'ops:protection:fondateur';
@@ -243,6 +244,7 @@ export class FondsDO {
     const path = url.pathname;
     const method = request.method.toUpperCase();
 
+    if (path.startsWith(RESTAURATION_PREFIX)) return repondreRestauration(this.state, request);
     if (method === 'POST' && path === '/claims') return this.openClaim(request);
     const advanceMatch = /^\/claims\/([^/]+)\/advance$/.exec(path);
     if (method === 'POST' && advanceMatch !== null) {
