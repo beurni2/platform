@@ -5,6 +5,50 @@ decision, every safest-default applied on an open ⏳, every founder override.
 
 ---
 
+## 2026-11-28 · RESTAURATION-1 — the fund book can be brought back to an earlier moment, behind a key that lives for one run; a practice run on a copy · lane O · on the branch, NOT merged, NOT deployed
+
+**Founder.** The batch 9 plan he approved: « Every ledger gets a way to restore it to an earlier moment, using Cloudflare's own 30-day restore, behind your key. We practise it once on a copy. » « once you done with this batch, release all of them and automatically start working on the next batch » (2026-11-28 10:25 UTC).
+
+**Lane.** Lane O, slice O8, two local commits `0733312` and `f165884` on `bd94cd9` (main after the batch 8 merge), integrated unchanged by fast-forward.
+
+**Spec.**
+- Execution Contract §7.4: « Backup frequency · RPO/RTO · point-in-time recovery · R2 versioning/retention · restore drills · Durable Object recovery · … A backup never restored in a drill does not count. » §8 item 6: « Restore has been tested in a drill. » §5: « Each runbook: trigger · owner · step-by-step recovery · version. »
+- Cloudflare's SQLite storage API (read 2026-11-28): a bookmark for now, a bookmark for a moment within the last 30 days, and a restore that takes effect at the object's next restart and answers a bookmark that undoes it. Not available in local development.
+
+**What changed.**
+- *The book.* The fund book answers three restore requests itself (look, rewind, restart), only on its own side. The Worker answers 404 to every request whose path holds that side's prefix, as sent or with each segment decoded once, before any key or route, so no existing door can reach it.
+- *The door.* `POST /ops/restauration` opens only with `RESTAURATION_CLE`, a key written for one workflow run and always deleted at its end. It has no second key (it is never rotated), the fund key never opens it, and an unset key keeps it shut. Every field is checked against a fixed list before the book is touched; the log line names the book and the act, never the object's name. Locally the honest answer to a rewind is 501.
+- *The workflows.* `restauration.yml` (look, rewind, restart) and `restauration-exercice.yml` (the practice run: deploy the same bundle as a copy, write, mark, write again, rewind, undo, delete the copy). Both are started by hand, run only from main's newest green commit, wait for the founder's approval, refuse a Re-run of a rewind, print the moment to cancel to before asking for a rewind, and say plainly when nothing was set and when a rewind may be set.
+- *The runbook.* `docs/runbooks/RESTAURATION.md`: a rewind is for a disaster that damaged the whole book, never to change or undo one record; ops never edits a single record. It names the 30-day limit, the cancel (itself a rewind), the order when a rollback and a rewind are both needed (roll back, release the fix from main, then rewind), and when the key must be removed by hand.
+
+**Evidence.**
+- Lane: every new test red first for the right reason, then green; mutations, each anchor matched once, red, restored byte-identical; the « not reached » checks pin the book's look count before and after.
+- Coordinator: diffs read line by line; slice tests re-run 31 of 31; the deploy-chain and deploy-tool gates re-run green; full board on the accepted head in a fresh clone: « ALL GATES GREEN ».
+
+**Verifier.** One fresh-context pass on the first accepted head, handled once, never re-verified: 0 blocker, 2 should-fix, 6 nits, 3 notes. Fixed here: a lost answer to the rewind was read as « nothing set »; an empty undo bookmark still restarted the book; and the nits. Ported from the sibling repositories' reviews in the same round: a refused restore reads « nothing was set », a Re-run of a rewind is refused, a key that cannot be put stops with a named error (Cloudflare refuses key changes while a rolled-back version is live).
+
+**Journalled, not changed.** A wrong method answers 405 in its own shape. Every 5xx during a rewind other than the restore's own refusal reads « may be set », the safe direction. Messages that say « run this again » could say « start a new run » (a Re-run is refused safely).
+
+**Not checked.** Cloudflare was not called from here: whether point-in-time restore is available on this account, whether the deploy token can create and delete the practice copy, and whether a key delete is refused while a rolled-back version is live are proven only by the founder's practice run.
+
+**Still open.** The practice run waits for the founder's tap after the merge.
+
+---
+
+## 2026-11-28 · VERIFICATION-JOURNAUX-1 + CLE-SUIVANTE-1 — MERGED; protection service DEPLOYED
+
+**Founder.** « once you done with this batch, release all of them and automatically start working on the next batch » (2026-11-28 10:25 UTC); he approved the deploy in the `production` environment and wrote « i have approved everything » (19:14 UTC).
+
+**Merge.** PR #8 merged as `bd94cd9` (merge commit, the branch shas kept). On main: ci 44 green on its first attempt.
+
+**Deployed from main at `bd94cd9`.** protection-deploy 11 (id 46138109107) green: it waited for the founder's approval, the guard passed, the key and the next-key step ran, and « PROVENANCE OK — live protection Worker is bd94cd9642fc87e3c7f502514a7bae8ecb207bf5 speaking canon 1.2.0. »
+
+**Not checked.** The live service was not called from here. The log check has not been run; its first real run is the founder's.
+
+**Still open.** As named in the slice entry below.
+
+---
+
 ## 2026-11-28 · VERIFICATION-JOURNAUX-1 + CLE-SUIVANTE-1 — a hand-started, read-only check of what the six live services write in their logs; the fund key can change with no gap · lane O · on the branch, NOT merged, NOT deployed
 
 **Founder.** « yes add a small read-only check in the next batch » (2026-11-28 06:12 UTC), on what he was told: a check he starts by hand, that reads a few recent log lines of each live service, looks for phone numbers, addresses, amounts and drop codes, and shows only a count and pass or fail, never the lines, because the run page is public. « you can start the next batch » (06:17 UTC), batch 8 of the plan he approved: « During a change, the old and new keys both work for a short window, so nothing stops. »
