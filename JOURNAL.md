@@ -5,6 +5,22 @@ decision, every safest-default applied on an open ⏳, every founder override.
 
 ---
 
+## 2026-11-28 · RESTAURATION-1 — MERGED; protection service DEPLOYED
+
+**Founder.** On the batch 9 report he answered the card « Keep rewinds as a disaster tool started by your tap alone? » with « Yes, my tap alone » (22:25 UTC), then wrote « and go you can all merge them » (22:27 UTC); he approved the deploy in the `production` environment and wrote « all done » (23:05 UTC).
+
+**His ruling beside the canon.** The master reference §9.1 says « Ops never edits the ledger. No human ever "just fixes" money. » A rewind brings a whole book back to an earlier moment by hand. By his ruling it stays as built: a disaster tool only, started by his own approval alone, with the workflow run and the service log as its record. No second approver is added.
+
+**Merge.** PR #9 merged as `6c05fbd` (merge commit, the branch shas kept). On main: ci 47 green on its first attempt.
+
+**Deployed from main at `6c05fbd`.** protection-deploy 12 (id 46197048079) green: it waited for the founder's approval, the guard passed, the key and the next-key step ran, and « PROVENANCE OK — live protection Worker is 6c05fbdd9ffa918ba223daeeb97c769c5a6baca3 speaking canon 1.2.0. »
+
+**Not checked.** The live service was not called from here. The practice run on a copy has not been run; it is started only on the founder's own word naming it, and so is every real rewind.
+
+**Still open.** As named in the slice entry below.
+
+---
+
 ## 2026-11-28 · RESTAURATION-1 — the fund book can be brought back to an earlier moment, behind a key that lives for one run; a practice run on a copy · lane O · on the branch, NOT merged, NOT deployed
 
 **Founder.** The batch 9 plan he approved: « Every ledger gets a way to restore it to an earlier moment, using Cloudflare's own 30-day restore, behind your key. We practise it once on a copy. » « once you done with this batch, release all of them and automatically start working on the next batch » (2026-11-28 10:25 UTC).
