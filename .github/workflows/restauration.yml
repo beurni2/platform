@@ -88,10 +88,16 @@ jobs:
           cache: pnpm
       # A line break would end the mask command and print the rest in clear,
       # so a name that holds one is refused before anything prints it.
+      # GitHub's Re-run replays the same inputs, so a restaurer re-run would
+      # rewind again to the same old marque: it is refused first.
       - name: Read the book's name from the event file and mask it
         run: |
           node -e '
             const ev = JSON.parse(require("fs").readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
+            if (ev.inputs && ev.inputs.action === "restaurer" && process.env.GITHUB_RUN_ATTEMPT !== "1") {
+              console.log("::error title=Start a new run::start a new run; Re-run would rewind again to the same marque and forget everything written since. Nothing was touched.");
+              process.exit(1);
+            }
             const nom = ev.inputs && ev.inputs.nom;
             if (typeof nom !== "string" || nom.length === 0 || nom.length > 200 || /[\u0000-\u001f\u007f]/.test(nom)) {
               console.log("::error::the name must be 1 to 200 characters with no line break (it is not printed here)");
@@ -134,7 +140,7 @@ jobs:
           CLE="$(openssl rand -hex 32)"
           echo "::add-mask::$CLE"
           printf 'Authorization: Bearer %s\n' "$CLE" > "$HDR"
-          printf '%s' "$CLE" | pnpm exec wrangler secret put RESTAURATION_CLE
+          printf '%s' "$CLE" | pnpm exec wrangler secret put RESTAURATION_CLE || { echo "::error title=The key could not be put::Nothing was changed. While a rolled-back version is live Cloudflare refuses to change a key: release the fix from main first, then start a new run."; exit 1; }
           # The body, built from the event file and this step's env, never from a shell string.
           corps() {
             A="$1" X="${2:-}" node -e '
@@ -185,9 +191,11 @@ jobs:
           echo "maintenant (before the rewind): $AVANT"
           porte restaurer "$MARQUE"
           if [ "$CODE" != 200 ]; then
-            # Only a refusal is sure: a lost or failed answer may come after the rewind was set.
-            case "$CODE" in
-            4??) echo "::error::restaurer answered HTTP $CODE ($(raison)). Nothing was scheduled." ;;
+            # Only a refusal, or the book saying the restore call itself threw, is sure:
+            # a lost or failed answer may come after the rewind was set.
+            RAISON="$(raison)"
+            case "$CODE $RAISON" in
+            4??\ *|"501 restauration_indisponible "*) echo "::error::restaurer answered HTTP $CODE ($RAISON). Nothing was scheduled." ;;
             *) echo "::error title=The rewind may be set::(HTTP $CODE) the answer was lost, so the book may rewind at its next restart. To cancel it, run this again with action restaurer and marque $AVANT (the book just before this run): that run restarts the book, and if it cannot, run redemarrer." ;;
             esac
             exit 1

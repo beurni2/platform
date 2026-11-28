@@ -55,14 +55,16 @@ Open the fund desk and check the claims and the fund are what you expect for tha
 
 ## When a run stops half way
 
-**The rewind is asked for, but the book did not restart.** The run says so in red and prints the **retour**. The rewind is waiting: it will happen at the book's next restart, whenever that is (a release, or Cloudflare putting the book to sleep and waking it). Do not leave it waiting. Either:
+**The rewind is asked for, but the book did not restart.** The run says so in red and prints the **retour**. The rewind is waiting: it will happen at the book's next restart, whenever that is (a release, or Cloudflare putting the book to sleep and waking it). That next restart can also be this run's own last step: taking the key off makes a new version of the service, and like a release, a new version can restart the book. Do not leave it waiting. Either:
 
 - run **action** `redemarrer` to make it happen now, or
 - run **action** `restaurer` with **marque** set to that **retour**, to cancel it.
 
 While a run is going on, do not use the fund desk: a record written between the request and the restart is forgotten by the rewind (the **retour** still brings it back).
 
-**The answer to the rewind was lost, or came back without an undo bookmark.** The run says « The rewind may be set » or « The rewind is set but no undo bookmark came back », and it did not restart the book. Run **action** `restaurer` with **marque** set to the **maintenant** it printed first: the book comes back to just before that run.
+**The answer to the rewind was lost, or came back without an undo bookmark.** The run says « The rewind may be set » or « The rewind is set but no undo bookmark came back », and it did not restart the book. Run **action** `restaurer` with **marque** set to the **maintenant** it printed first: the book comes back to just before that run. That cancel brings the book back to that bookmark, so anything it wrote since is forgotten: record it again as new steps.
+
+**Never press « Re-run » on a `restaurer` run.** It sends the same old marque again and would rewind again, forgetting everything written since the first rewind. The workflow refuses it (« start a new run »): start a new run instead.
 
 **The door never opened.** The run says « the door still refuses this run's key » or names the door's answer, and adds « Nothing was changed. »
 
@@ -70,13 +72,15 @@ While a run is going on, do not use the fund desk: a record written between the 
 
 The door has its own key, `RESTAURATION_CLE`. The fund key never opens it, and it never opens the book. Each run makes a fresh key, writes it on the service, uses it, and **always** deletes it at the end, then checks the service's list of keys no longer holds it. If that check fails, the run is red and tells you to delete `RESTAURATION_CLE` by hand: Cloudflare dashboard → **Workers & Pages** → `protection-service` → **Settings** → **Variables and Secrets**.
 
-If a run is ever cut off between putting the key and taking it off, run **action** `regarder` once: its last step takes the key off.
+If a run is ever cut off between putting the key and taking it off, run **action** `regarder` once. Its last step takes the key off only if that run gets past the guard and the input check and ends with « RESTAURATION_CLE is not on the Worker: the door is shut. », and never while a rolled-back version is live. Otherwise remove the key by hand, at the path above.
 
 There is no second key for this door (no `RESTAURATION_CLE_NEXT`): a key that lives for one run is never changed, so a second one would only be a door someone could leave open.
 
 ## Runs and the rollback workflow
 
-Writing the key and deleting it each make a new version of the live service, with the same code. So right after a run, « the version before the current one » in the **rollback** workflow is this run's version that still holds the key, not the previous release. When you roll back after a run, always give the rollback the **version id** of the release you want (the rollback page, `ROLLBACK.md`, says how to list them). If a rollback did land on such a version, run **restauration** once with **action** `regarder`: its last step deletes the key.
+Writing the key and deleting it each make a new version of the live service, with the same code. So right after a run, « the version before the current one » in the **rollback** workflow is this run's version that still holds the key, not the previous release. When you roll back after a run, always give the rollback the **version id** of the release you want (the rollback page, `ROLLBACK.md`, says how to list them). If a rollback did land on such a version, remove the key by hand: Cloudflare dashboard → **Workers & Pages** → `protection-service` → **Settings** → **Variables and Secrets**.
+
+When both are needed, roll back the bad release first so it stops writing, then release the fix from main, then rewind. While a rolled-back version is live, a run can neither put nor take off its key: Cloudflare refuses to change a key then, and the run stops with « The key could not be put ». Never release the bad version again just to get the key on.
 
 ## A run on your own computer cannot rewind
 

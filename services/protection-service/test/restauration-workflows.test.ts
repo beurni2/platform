@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -239,6 +240,37 @@ describe('restauration.yml — a rewind of the live book, behind the founder’s
     expect(m.indexOf('\\u001f'), 'a name with a control character is refused before it is ever printed').toBeGreaterThan(-1);
     expect(m.indexOf('\\u001f')).toBeLessThan(m.indexOf('::add-mask::'));
     expect(m, 'a % in the name is escaped, so the mask matches the name itself').toContain('"::add-mask::" + nom.replace(/%/g, "%25")');
+    // GitHub's Re-run replays the same inputs: a second attempt of restaurer
+    // would rewind again to the same old marque. The step's own script, run.
+    const js = /node -e '\n([\s\S]*?)\n'/.exec(m)?.[1] ?? '';
+    expect(js, 'the step is one node script').not.toBe('');
+    const dir = mkdtempSync(join(tmpdir(), 'restauration-attempt-'));
+    try {
+      for (const [action, attempt, refused] of [
+        ['restaurer', '2', true],
+        ['restaurer', '1', false],
+        ['regarder', '2', false],
+        ['redemarrer', '3', false],
+      ] as const) {
+        const event = join(dir, `${action}-${attempt}.json`);
+        writeFileSync(event, JSON.stringify({ inputs: { classe: 'FONDS', nom: 'un-livre', action, instant: '', marque: '' } }));
+        const out = spawnSync(process.execPath, ['-e', js], {
+          env: { PATH: process.env.PATH ?? '', GITHUB_EVENT_PATH: event, GITHUB_RUN_ATTEMPT: attempt },
+          encoding: 'utf8',
+        });
+        const said = `${action}, attempt ${attempt}`;
+        if (refused) {
+          expect(out.status, `${said}: refused`).toBe(1);
+          expect(out.stdout, said).toContain('start a new run; Re-run would rewind again');
+          expect(out.stdout, `${said}: refused before anything`).not.toContain('::add-mask::');
+        } else {
+          expect(out.status, `${said}: goes on`).toBe(0);
+          expect(out.stdout, said).toContain('::add-mask::un-livre');
+        }
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('makes a key for this run only, masks it, pipes it in; the only deploy tool commands are that key’s put, list and delete on the real Worker', () => {
@@ -249,7 +281,15 @@ describe('restauration.yml — a rewind of the live book, behind the founder’s
     expect(made).toBeGreaterThan(-1);
     expect(run.indexOf('::add-mask::', made)).toBeGreaterThan(made);
     expect(run.indexOf('secret put RESTAURATION_CLE')).toBeGreaterThan(run.indexOf('::add-mask::', made));
-    expect(run).toMatch(/printf '%s' "\$\w+" \| pnpm exec wrangler secret put RESTAURATION_CLE\n/);
+    // While a rolled-back version is live, Cloudflare refuses to change a key (code 10215).
+    expect(run).toMatch(
+      /printf '%s' "\$\w+" \| pnpm exec wrangler secret put RESTAURATION_CLE \|\| \{ echo "::error title=The key could not be put::[^"]*Nothing was changed[^"]*release the fix from main first[^"]*"; exit 1; \}\n/,
+    );
+    for (const file of [FILE, 'restauration-exercice.yml']) {
+      const titles = load(file).flatMap((l) => [...l.matchAll(/::(?:error|warning|notice) title=([^:]*)::/g)].map((t) => t[1] as string));
+      expect(titles.length, `${file} names its errors`).toBeGreaterThan(0);
+      expect(titles.filter((t) => t.includes(',')), `${file}: a comma would end the title`).toEqual([]);
+    }
     expect([...new Set(wranglerCommands(lines))].sort()).toStrictEqual(['secret delete RESTAURATION_CLE', 'secret list', 'secret put RESTAURATION_CLE']);
     for (const s of steps.filter((x) => runOf(x).includes('pnpm exec wrangler'))) {
       expect(stepKey(s, 'working-directory'), 'acts on the Worker wrangler.toml names').toBe('services/protection-service');
@@ -273,10 +313,30 @@ describe('restauration.yml — a rewind of the live book, behind the founder’s
     const avant = run.indexOf('AVANT="$(champ maintenant)"');
     expect(avant, 'the poll’s bookmark is kept').toBeGreaterThan(run.indexOf('porte regarder'));
     expect(avant).toBeLessThan(run.indexOf('case "$ACTION" in'));
+    // The branch's own sorting of a failed answer, run in bash. Only a refusal,
+    // or the book saying the restore call itself threw, is sure that nothing was set.
+    const decide = /\n( *case "\$CODE[^\n]*\n[\s\S]*?\n *esac)\n/.exec(branch)?.[1] ?? '';
+    expect(decide, 'one case sorts a failed restaurer answer').not.toBe('');
+    for (const [code, raison, want] of [
+      ['404', 'champ_invalide marque', 'Nothing was scheduled'],
+      ['400', 'corps_invalide -', 'Nothing was scheduled'],
+      ['501', 'restauration_indisponible -', 'Nothing was scheduled'],
+      ['501', '-', 'The rewind may be set'],
+      ['501', 'redemarrage_absent -', 'The rewind may be set'],
+      ['500', 'restauration_indisponible -', 'The rewind may be set'],
+      ['503', '-', 'The rewind may be set'],
+      ['000', '-', 'The rewind may be set'],
+    ] as const) {
+      const out = spawnSync('bash', ['-c', `raison() { printf '%s' "$RAISON"; }\n${decide}`], {
+        env: { PATH: process.env.PATH ?? '', CODE: code, RAISON: raison, AVANT: 'avant' },
+        encoding: 'utf8',
+      });
+      expect(out.stdout, `HTTP ${code} (${raison})`).toContain(want);
+    }
     const order = [
       branch.indexOf('echo "maintenant (before the rewind): $AVANT"'),
       branch.indexOf('porte restaurer'),
-      branch.indexOf('4??) echo "::error::restaurer answered HTTP $CODE ($(raison)). Nothing was scheduled." ;;'),
+      branch.indexOf('Nothing was scheduled."'),
       branch.indexOf('*) echo "::error title=The rewind may be set::'),
       branch.indexOf('if [ -z "$RETOUR" ]; then'),
       branch.indexOf('echo "::error title=The rewind is set but no undo bookmark came back::'),
