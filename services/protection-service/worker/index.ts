@@ -6,7 +6,8 @@
 /**
  * protection-service Worker entry (FONDS-1).
  *
- * ONE DOOR: every route except GET /health requires the founder's
+ * ONE DOOR: every route except GET /health and the restore door (which takes
+ * only its own key, below) requires the founder's
  * `PROTECTION_OPS_SECRET` as a Bearer token — a wrangler SECRET, NEVER a
  * `[vars]` entry (this repo is public; a var would be published). FAIL CLOSED:
  * a Worker deployed before the secret is set refuses everything, loudly.
@@ -35,10 +36,19 @@
  * correlation id. Never an amount, a reason, a reference, a key, the raw path
  * or the query — this book records money the founder moved outside, and a log
  * that repeated it would be a second, unguarded copy (Laws 2 and 4).
+ *
+ * THE RESTORE DOOR (RESTAURATION-1): `POST /ops/restauration`, behind its own
+ * key `RESTAURATION_CLE`, which the restauration workflow writes for one run
+ * and always deletes. The fund key never opens it and it never opens the book.
+ * Every path holding `/__restauration/` is answered 404 before anything else,
+ * because the pass-through below would otherwise hand it to the book's
+ * restore side with the fund key alone. Its line adds `classe` and `action`,
+ * never the book's name.
  */
 
 import { FondsDO, FONDS_BOOK_NAME } from './fund-do.js';
 import { writeLine, type Level } from './log.js';
+import { CLASSES_RESTAURATION, RESTAURATION_PREFIX, corpsObjet, lireDemande, type Vu } from './restauration.js';
 
 export { FondsDO };
 
@@ -53,7 +63,12 @@ export interface Env {
   readonly PROTECTION_OPS_SECRET?: string;
   readonly PROTECTION_OPS_SECRET_NEXT?: string;
   readonly PROTECTION_CONSOLE_ORIGIN?: string;
+  /** The restore door's key: a secret written for one workflow run, then deleted. */
+  readonly RESTAURATION_CLE?: string;
 }
+
+// Each listed class is a binding of this Env.
+type Restaurables = Pick<Env, (typeof CLASSES_RESTAURATION)[number]>;
 
 const BEARER_PREFIX = 'Bearer ';
 
@@ -118,7 +133,7 @@ function withCors(response: Response, request: Request, env: Env): Response {
 
 const CORRELATION_ID_MAX = 64;
 const METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
-const ROUTES: ReadonlySet<string> = new Set(['/health', '/claims', '/fund', '/journal']);
+const ROUTES: ReadonlySet<string> = new Set(['/health', '/claims', '/fund', '/journal', '/ops/restauration']);
 const ADVANCE = /^\/claims\/([^/]+)\/advance$/;
 // Shop+ mints every order id as `ord-` + its quote id. Any other segment is
 // not an order id this book can name, so the line never repeats it.
@@ -146,7 +161,7 @@ function correlationIdOf(request: Request): string {
   return inbound === null || inbound === '' ? crypto.randomUUID() : inbound.slice(0, CORRELATION_ID_MAX);
 }
 
-function logRequest(request: Request, started: number, outcome: { status: number } | { error: unknown }): void {
+function logRequest(request: Request, started: number, outcome: { status: number } | { error: unknown }, vu: Vu): void {
   const { route, orderId } = routeOf(new URL(request.url).pathname);
   // A throw reaches the caller as the runtime's own 500.
   const status = 'status' in outcome ? outcome.status : 500;
@@ -156,14 +171,46 @@ function logRequest(request: Request, started: number, outcome: { status: number
     status,
     durationMs: Date.now() - started,
     ...(orderId !== undefined ? { orderId } : {}),
+    ...(vu.classe !== undefined ? { classe: vu.classe } : {}),
+    ...(vu.action !== undefined ? { action: vu.action } : {}),
     // The class only: a message can carry the very data this line must not.
     ...('error' in outcome ? { error: outcome.error instanceof Error ? outcome.error.constructor.name : 'unknown' } : {}),
   });
 }
 
-async function handle(request: Request, env: Env): Promise<Response> {
+async function restauration(request: Request, env: Env, vu: Vu): Promise<Response> {
+  // ONE key, no `_NEXT` twin: this key lives for one workflow run and is never
+  // rotated, so a twin would only be a standing door someone could leave set.
+  // The next-key rule is for standing keys like the fund key.
+  if (!(await authorized(request, env.RESTAURATION_CLE, undefined))) return unauthorized();
+  if (request.method !== 'POST') {
+    return Response.json({ ok: false, raison: 'methode_refusee' }, { status: 405, headers: { Allow: 'POST' } });
+  }
+  const body: unknown = await request.json().catch(() => undefined);
+  const lu = lireDemande(body, Date.now(), vu);
+  if ('refus' in lu) return Response.json({ ok: false, ...lu.refus }, { status: 400 });
+  const { classe, nom, action } = lu.demande;
+  const ns = (env as Restaurables)[classe];
+  const stub = ns.get(ns.idFromName(nom));
+  // A new request carrying only the object side's body: never the caller's key.
+  const objet = new Request(`https://objet${RESTAURATION_PREFIX}${action}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(corpsObjet(lu.demande)),
+  });
+  if (action !== 'redemarrer') return stub.fetch(objet);
+  try {
+    return await stub.fetch(objet);
+  } catch {
+    // The book aborted itself mid-answer: that is the restart.
+    return Response.json({ ok: true, redemarre: true }, { status: 202 });
+  }
+}
+
+async function handle(request: Request, env: Env, vu: Vu): Promise<Response> {
   const url = new URL(request.url);
 
+  if (url.pathname.includes(RESTAURATION_PREFIX)) return Response.json({ error: 'not_found' }, { status: 404 });
   if (request.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: corsHeaders(request, env) });
   }
@@ -181,6 +228,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       env,
     );
   }
+  if (url.pathname === '/ops/restauration') return withCors(await restauration(request, env, vu), request, env);
   if (!(await authorized(request, env.PROTECTION_OPS_SECRET, env.PROTECTION_OPS_SECRET_NEXT))) {
     return withCors(unauthorized(), request, env);
   }
@@ -191,12 +239,13 @@ async function handle(request: Request, env: Env): Promise<Response> {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const started = Date.now();
+    const vu: Vu = {};
     try {
-      const response = await handle(request, env);
-      logRequest(request, started, { status: response.status });
+      const response = await handle(request, env, vu);
+      logRequest(request, started, { status: response.status }, vu);
       return response;
     } catch (error) {
-      logRequest(request, started, { error });
+      logRequest(request, started, { error }, vu);
       throw error;
     }
   },
