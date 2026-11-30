@@ -5,6 +5,16 @@ decision, every safest-default applied on an open ⏳, every founder override.
 
 ---
 
+## 2026-11-30 · BOITE-CLES-1 — the release check keeps every key a workflow reads inside its environment · coordinator · on the branch, NOT merged
+
+**Founder.** Batch 11 « go » (2026-11-30 16:13 UTC), on the plan shown to him, and his card « Only after your go » (this work stays on this machine until he answers the report).
+
+**What changed.** `scripts/gates/deploy-chain-locked.mjs`, identical in body to the three app repositories', gains three rules: a key is read only inside the environment that holds it, and never handed over whole (`toJSON(secrets)`, `secrets[…]`, `secrets: inherit`); `pages` and `id-token` write are never top-level; a hidden dispatch input never passes through `${{ }}`. Here the « log-check » environment holds its two keys and « production » the release keys; outside any environment only the canon read token and the job's own token may be read. No workflow here changes: all of them already keep their keys in their environment.
+
+**Evidence.** The gate passes on this repository's workflows and on both legal fixtures. Every earlier fixture gives exactly its earlier messages (checked before and after, line numbers aside). The nine new fixtures (no environment, wrong environment, unknown environment, keys handed over whole three ways, a key outside the jobs, top-level `pages` and `id-token` write) each fail alone, for one reason.
+
+---
+
 ## 2026-11-28 · RESTAURATION-1 — MERGED; protection service DEPLOYED
 
 **Founder.** On the batch 9 report he answered the card « Keep rewinds as a disaster tool started by your tap alone? » with « Yes, my tap alone » (22:25 UTC), then wrote « and go you can all merge them » (22:27 UTC); he approved the deploy in the `production` environment and wrote « all done » (23:05 UTC).
