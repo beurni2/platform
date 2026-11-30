@@ -5,6 +5,34 @@ decision, every safest-default applied on an open ⏳, every founder override.
 
 ---
 
+## 2026-11-30 · BOITE-CLES-1 — the release check keeps every key a workflow reads inside its environment · coordinator · on the branch, NOT merged
+
+**Founder.** Batch 11 « go » (2026-11-30 16:13 UTC), on the plan shown to him, and his card « Only after your go » (this work stays on this machine until he answers the report).
+
+**What changed.** `scripts/gates/deploy-chain-locked.mjs`, identical in body to the three app repositories', gains three rules: a key is read only inside the environment that holds it, and never handed over whole (`toJSON(secrets)`, `secrets[…]`, `secrets: inherit`); `pages` and `id-token` write are never top-level; a hidden dispatch input never passes through `${{ }}`. Here the « log-check » environment holds its two keys and « production » the release keys; outside any environment only the canon read token and the job's own token may be read. No workflow here changes: all of them already keep their keys in their environment.
+
+**Evidence.** The gate passes on this repository's workflows and on both legal fixtures. Every earlier fixture gives exactly its earlier messages (checked before and after, line numbers aside). The nine new fixtures (no environment, wrong environment, unknown environment, keys handed over whole three ways, a key outside the jobs, top-level `pages` and `id-token` write) each fail alone, for one reason.
+**Verifier (ONE pass, fresh context, on the coordinator's key and release work in all five repositories, given the plan's quotes, the five diffs and the claims): 0 BLOCKER · 2 MAJOR · 7 MINOR · 6 NOTE.** Handled once, not re-inspected (`2dc1abf` here). *Fixed:* the key check now reads what GitHub reads: every `${{ }}` and every bare `if:`, in any letter case, over several lines and inside a block's own comments. A key handed over in any unnamed form, a YAML anchor or alias, a jobs block in any form but each job id bare at two spaces, a top-level `write-all` and a one-line `pages` or `id-token` write are refused. Ten new fixtures, one per form: each fails alone, once, and each passed the gate as it stood before. The fixtures for a release or a rollback without an environment, and for an environment the gate does not name, now read no key, so each proves its own rule alone. The earlier gate and this one answer every existing fixture identically. The other findings concern the app repositories' workflows and are in their journals.
+**Board (coordinator, at `9cee52b`).** ALL GATES GREEN, exit 0, every test task run: protection-service 149, ops-console 87; all 24 deploy-chain fixtures as expected.
+
+---
+
+## 2026-11-28 · RESTAURATION-1 — MERGED; protection service DEPLOYED
+
+**Founder.** On the batch 9 report he answered the card « Keep rewinds as a disaster tool started by your tap alone? » with « Yes, my tap alone » (22:25 UTC), then wrote « and go you can all merge them » (22:27 UTC); he approved the deploy in the `production` environment and wrote « all done » (23:05 UTC).
+
+**His ruling beside the canon.** The master reference §9.1 says « Ops never edits the ledger. No human ever "just fixes" money. » A rewind brings a whole book back to an earlier moment by hand. By his ruling it stays as built: a disaster tool only, started by his own approval alone, with the workflow run and the service log as its record. No second approver is added.
+
+**Merge.** PR #9 merged as `6c05fbd` (merge commit, the branch shas kept). On main: ci 47 green on its first attempt.
+
+**Deployed from main at `6c05fbd`.** protection-deploy 12 (id 46197048079) green: it waited for the founder's approval, the guard passed, the key and the next-key step ran, and « PROVENANCE OK — live protection Worker is 6c05fbdd9ffa918ba223daeeb97c769c5a6baca3 speaking canon 1.2.0. »
+
+**Not checked.** The live service was not called from here. The practice run on a copy has not been run; it is started only on the founder's own word naming it, and so is every real rewind.
+
+**Still open.** As named in the slice entry below.
+
+---
+
 ## 2026-11-28 · RESTAURATION-1 — the fund book can be brought back to an earlier moment, behind a key that lives for one run; a practice run on a copy · lane O · on the branch, NOT merged, NOT deployed
 
 **Founder.** The batch 9 plan he approved: « Every ledger gets a way to restore it to an earlier moment, using Cloudflare's own 30-day restore, behind your key. We practise it once on a copy. » « once you done with this batch, release all of them and automatically start working on the next batch » (2026-11-28 10:25 UTC).
