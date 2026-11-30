@@ -5,6 +5,14 @@ decision, every safest-default applied on an open ⏳, every founder override.
 
 ---
 
+## 2026-11-30 · BOITE-CLES-1 — MERGED
+
+**Founder.** On the batch 11 report he wrote « Go » (2026-11-30 18:26 UTC): push, open the pull requests, wait for green, then merge and release in the reported order. Every deploy waited for his approval in the `production` environment.
+
+**Merge.** PR #10 merged as `023139a` (merge commit, the branch shas kept), right after the canon. On main: ci 51 green on its first attempt. Nothing here deploys in this batch: the change is the release check alone.
+
+---
+
 ## 2026-11-30 · BOITE-CLES-1 — the release check keeps every key a workflow reads inside its environment · coordinator · on the branch, NOT merged
 
 **Founder.** Batch 11 « go » (2026-11-30 16:13 UTC), on the plan shown to him, and his card « Only after your go » (this work stays on this machine until he answers the report).
