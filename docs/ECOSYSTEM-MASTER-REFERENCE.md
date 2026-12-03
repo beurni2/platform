@@ -22,12 +22,12 @@ The ecosystem resolves all four problems at once:
 |---|---|---|---|---|
 | 1 | **Boutik+ supplier app** | `boutik-plus` | Suppliers | Part 4 |
 | 2 | **Shop+ reseller app** | `shop-plus` | Resellers | Part 5 |
-| 3 | **The client PWA** *(no install, no account)* | `shop-plus` | **Buyers** | **Part 6** |
+| 3 | **The client PWA** *(no install; an account offered, never required)* | `shop-plus` | **Buyers** | **Part 6** |
 | 4 | **Séra rider app** | `sera` | Riders | Part 7 |
 | 5 | **The dispatch console** | `sera` | **Dispatchers** | **Part 8** |
 | 6 | **The platform Ops console** | ⚠ *no home yet — decision open* | **Ops, risk, finance, moderation** | **Part 9** |
 
-**The client and the two internal surfaces are not afterthoughts.** The client is the only participant with no account and no relationship with the platform — she must be won cold, in five seconds. And the dispatcher and the ops operator are the two humans standing between a clean ledger and a silent disaster.
+**The client and the two internal surfaces are not afterthoughts.** The client is the only participant who needs no account and no relationship with the platform — she must be won cold, in five seconds. *(Amended 2026-09-24, founder: she may keep an account of her own, offered at her boutique's door and never required.)* And the dispatcher and the ops operator are the two humans standing between a clean ledger and a silent disaster.
 
 **The chain, compressed:** Boutik+ holds the product truth → Shop+ turns it into a reseller's offer and a buyer's checkout → the buyer pays through a licensed provider → Séra verifies at pickup, seals, carries, and hands over only after payment is authoritatively confirmed → the buyer's drop code closes the loop → the ledger settles everyone.
 
@@ -117,7 +117,7 @@ She sees **2 000 FCFA**, never "2 500 FCFA gross (minus fees)". Gross-first disp
 
 ### **Option B — DELIVERY_FEE_PREPAID_PRODUCT_AT_DOOR** *(the trust-builder)*
 - Buyer pays **1 000 FCFA delivery now**; pays **11 500 FCFA product at the door**, after inspecting.
-- Option B is available only when **all five** hold: seller tier ≥ **verified** · category **inspectable** · order ≤ the price cap (pilot ~25 000 FCFA) · **network-reliable zone** · `PayAtDoorEligibility.state = allowed`.
+- Option B is open to every seller, product, price and zone (**FOUNDER OVERRIDE 2026-08-12**: « for pay at the door I do not want any gate at all, make it open to any product from any supplier »); only the buyer check (`PayAtDoorEligibility.state = allowed`) is applied. The five conditions stay as the frame, with open values: seller tier · category · order price · zone · `PayAtDoorEligibility.state = allowed`.
 - **The hard rule (SE-I11):** custody does **not** transfer until the door payment is **authoritatively confirmed by the provider**. Not the rider's word. Not a screenshot. The webhook.
 - **Why it exists:** in a market where nobody trusts a stranger's link, "you pay when you see it" is the single most powerful conversion lever available — and it is *safe* only because the custody chain makes it safe.
 
@@ -134,7 +134,7 @@ She sees **2 000 FCFA**, never "2 500 FCFA gross (minus fees)". Gross-first disp
 - **Zero deposit. Zero caution. Zero reserve. Ever.** (B+I-12) No field, no flow, no exception.
 - **Seller-fault losses do not debit the seller** — the **Protection Fund** absorbs them (capitalized *before* launch, not from float).
 - **Buyer refunds are never gated on the fund's solvency** (B+I-13). A buyer owed money gets it, period.
-- Trust tiers: **provisional → verified → trusted**, earned by evidence, unlocking Option B and higher limits.
+- Trust tiers: **provisional → verified → trusted**, earned by evidence, unlocking Option B and higher limits. *(The Option B part no longer applies while the 2026-08-12 override stands: door payment is open to every seller.)*
 
 ---
 
@@ -144,7 +144,7 @@ She sees **2 000 FCFA**, never "2 500 FCFA gross (minus fees)". Gross-first disp
 
 | Secret | Held by | Proves |
 |---|---|---|
-| **Readiness challenge** | Supplier → server | The package is genuinely prepared |
+| **Readiness challenge** | Server → supplier's app → server (never displayed) | The « prêt » is one fresh act, not a replay — the photo shows the package; one challenge per package |
 | **Pickup verification** | Rider, at the supplier | The goods objectively match the locked order |
 | **`HandoffAuthorization`** | the signed handoff authorization (Option B door confirmation / break-glass) | never substitutable — a rider's word is not payment truth |
 | **`buyerDropCode`** | The buyer alone | The buyer actually received it |
@@ -211,6 +211,8 @@ A photo, a GPS ping, a rider's declaration — **none of these release money**. 
 | **Verified** | Clean validated deliveries, no unresolved disputes | **Option B enabled for his products** · more concurrent orders |
 | **Trusted** | Sustained performance | Highest limits, lightest friction |
 
+*While the 2026-08-12 override stands, the tiers' door-payment lines (« buyer must FULL_PREPAY », « Option B enabled for his products ») do not apply: door payment is open to every seller; only the buyer check is applied.*
+
 **The zero-deposit law (B+I-12):** no screen ever asks for money. No "caution", no "reserve", no "guarantee". If a future feature needs one, the feature is wrong.
 
 ## B+2 — Boutik+ Studio *(the trust factory)*
@@ -241,7 +243,7 @@ The supplier sets **B** and **C**, and sees the whole waterfall before committin
 
 ## B+6 — Fulfillment & package readiness *(the first secret)*
 
-**Flow:** funded order arrives → supplier prepares → **confirms "Produit prêt"** with readiness evidence (photo + challenge response) → the order becomes dispatchable.
+**Flow:** funded order arrives → supplier prepares → **confirms "Produit prêt"** with readiness evidence (the photo, sent with the server's single-use readiness challenge — never displayed or typed; one per package) → the order becomes dispatchable.
 
 **B+I-06:** Séra is **not** called until readiness is confirmed. A rider sent to a supplier who hasn't packed is a wasted trip charged to nobody — so it must not happen.
 **The forbidden shortcut:** readiness evidence **must never contain the `buyerDropCode`**.
@@ -283,7 +285,7 @@ Every product card leads with **her net earning**, not the price.
 > Robe wax · Prix client **11 500 FCFA** · **Vous gagnez 2 000 FCFA net**
 
 **Options per product:** choose it · adjust markup (M) · see the seller's tier and reliability · see stock · see delivery eligibility.
-**SP-I05:** discovery returns **reseller stores, not a cross-reseller product pool** — the platform never turns her customers into a commodity pool other resellers can fish in.
+**SP-I05 (amended 2026-09-17, founder):** **no cross-reseller discovery** — a buyer reaches a store only through that reseller's signed link or QR; no buyer surface lists, searches, or ranks stores or products across resellers. The platform never turns her customers into a commodity pool other resellers can fish in, and never lets a buyer she brought shop around for a cheaper markup. *(Founder ruling 2026-09-25: a signed-in buyer's own « Mon compte » may show the articles she kept or liked in boutiques she entered through their links, by boutique and never with a price — her own shelf, not discovery; Shop+ Build Spec SP-I05, §7 SP6.)*
 **SP-I03:** she sees a *product*, never the supplier's identity or contact. (One bounded exception exists — the diaspora **Enseigne** trust projection — and it is out of scope for now.)
 
 ### SP3 — Listing & storefront *(« Ma vitrine »)*
@@ -326,7 +328,7 @@ The buyer PWA (**SP6**) ships from the `shop-plus` repo — but it is not a sub-
 Every other participant has an account, an app, and a relationship with the platform. **The client has none of those.** She has a relationship with *Aïcha*. She arrives cold, from a WhatsApp status, on a borrowed-feeling web page, about to consider giving money to a stranger's link in a country where that is how people get robbed.
 
 **Everything about this surface follows from that fact:**
-- **No install wall. No account wall.** She can buy without ever creating anything.
+- **No install wall. No account wall.** She can buy without ever creating anything. *(Founder ruling 2026-09-24: an account is OFFERED — a boutique link opens on « create an account · sign in · continue without one » — and never required; continuing without one is a full road, never a whisper.)*
 - **Trust must be earned in seconds, cold, with no history.** The reseller's name, « Livré par Séra », « Paiement protégé » — visible before anything is asked of her.
 - **The reseller is the face; the platform is the guarantee behind her.** Never the reverse (SP-I03).
 
@@ -360,11 +362,13 @@ The price comes from Séra's `DeliveryFeeQuote`. **No other party may invent it.
 |---|---|---|
 | Pays now | **12 500 FCFA** (product + delivery) | **1 000 FCFA** (delivery only) |
 | Pays at the door | — | **11 500 FCFA** (the product) |
-| Who can use it | **Everyone, always** | Option B is available only when **all five** hold: seller tier ≥ **verified** · category **inspectable** · order ≤ the price cap (pilot ~25 000 FCFA) · **network-reliable zone** · `PayAtDoorEligibility.state = allowed`. |
+| Who can use it | **Everyone, always** | Option B is open to every seller, product, price and zone (**FOUNDER OVERRIDE 2026-08-12**: « for pay at the door I do not want any gate at all, make it open to any product from any supplier »); only the buyer check (`PayAtDoorEligibility.state = allowed`) is applied. The five conditions stay as the frame, with open values: seller tier · category · order price · zone · `PayAtDoorEligibility.state = allowed`. |
 | Her protection | Held at the licensed provider until validated delivery | **She sees the product before she pays for it** |
 
 **When Option B is unavailable, it is shown disabled — with the honest reason**, never hidden:
 > *« Indisponible — vendeur en période d'essai (prépaiement uniquement) »* · *« Indisponible au-delà de 25 000 FCFA »*
+
+*These two examples no longer apply while the 2026-08-12 override stands: the seller's tier and the price are not checked; only the buyer check can make Option B unavailable.*
 
 **The screen states plainly what is paid now and what is due at delivery** (SP-I13). No confirmed order without the funded legs for its mode. **A retry never charges her twice.**
 
@@ -398,7 +402,7 @@ Receipt · *(gated)* **« Laisser un avis vérifié »** — proof that **only a
 4. **Never asked for a street address** you don't have.
 5. **Your number is never given to a stranger** — masked relay, both directions.
 6. **You never see, and never pay, a hidden commission** — the price is the price.
-7. **No account, no install, no trap** — buy and leave.
+7. **No account required, no install, no trap** — buy and leave.
 8. **Your data belongs to the relationship you chose** — consent-scoped to Aïcha; invisible to other resellers (SP-I07).
 
 ## 6.4 The refusal ladder (the one place the client faces consequences)
@@ -434,6 +438,8 @@ Riders are **employees**: wages and fuel are a **workforce cost, never a slice o
 **SE-I03:** one active manifest, **one current stop**. No juggling. No "I'll grab both and sort it out."
 **SE-I04:** every package has **exactly one current custodian** — and **task status is never custody truth**. (A task can say "delivered" while custody says otherwise; custody wins, and the discrepancy is an incident.)
 *(Operational batching is deliberately deferred to a later era — dispatch stays single-job until density justifies it.)*
+
+*One package, several orders (founder ruling 2026-09-23):* a package may hold the orders of ONE supplier, for ONE buyer, to ONE address, paid together; it is still one job — one pickup, one drop, one current stop — and each order keeps its own custody file, its own inspection at the door and its own drop. Carrying several packages at once stays off until E6. Its one delivery fee is split evenly across its orders, to the franc.
 
 ## SE4 — Landmark-first navigation & masked relay
 Navigation is built for a city without addresses: pin + zone + **landmark** + voice directions. Contact with the buyer runs through a **masked relay** — the rider never sees a raw number, the buyer never sees his.
@@ -542,6 +548,7 @@ The queue for facts, media, and categories. **Specific, actionable reasons** —
 **Auto-void** (no human needed): same verified identity · same phone · same wallet · a reseller buying through her own customer identity.
 **Manual review** (a human must look): shared device · shared household · shared landmark · shared network.
 **The principle:** a low-confidence signal **may not** auto-void a legitimate reward or order. Suspicion is not proof.
+**Where a voided commission goes (founder ruling 2026-09-17):** it stays with the platform, held on an account the founder controls — **never returned to the seller, who is never told**; his only concern is getting the product sold. On « clear » it is paid to the reseller as usual. The held amount is a settlement-ledger line, never a wallet.
 
 ### Desk 5 — Provider reconciliation
 The ledger's obligations vs. the **provider's truth** (the webhooks). On divergence: **open a case · alert · protect existing customer promises · pause what is safe to pause.** *(Gated Cercle: divergence pauses **new** campaign reservations — never the promises already made to customers.)*
@@ -577,7 +584,7 @@ A place where a human can: pay someone early · forgive a fee · fabricate a del
 | 5 | **Buyer PWA** | Awa opens the link. Sees the dress, 11 500 FCFA, « Livré par Séra », « Paiement protégé ». | SP-I03 |
 | 6 | **Buyer PWA** | She drops a pin, picks her zone, names a landmark, records a voice note of directions. **No street address is ever requested.** | Kernel `Location` |
 | 7 | **Buyer PWA** | Delivery: **Standard 1 000 FCFA** (Séra's quote — the only price authority). | Séra owns D |
-| 8 | **Buyer PWA** | She chooses **Option B**: pays **1 000 FCFA now**, **11 500 FCFA at the door**. (Allowed: Ousmane is *verified*, order ≤ 25 000 FCFA.) | SP-I13, tiers |
+| 8 | **Buyer PWA** | She chooses **Option B**: pays **1 000 FCFA now**, **11 500 FCFA at the door**. (Allowed: door payment is open to every seller since 2026-08-12, and she passes the buyer check.) | SP-I13, tiers |
 | 9 | **Ledger** | Quote locked & immutable: 8 500 / 2 000 / 1 000 / 1 000. `reseller_id` locked to Aïcha. | SP-I01, B+I-04 |
 | 10 | **Boutik+** | Ousmane packs, confirms **« Produit prêt »** with readiness evidence. *(No drop code in it — ever.)* | B+I-06 |
 | 11 | **Séra** | Task enters the queue — **funded (delivery leg) + ready + not cancelled**. Dispatcher assigns Moussa via a single atomic lease. | SE-I02, SE-I01 |
@@ -613,7 +620,7 @@ A place where a human can: pay someone early · forgive a fee · fabricate a del
 | **Rider goes offline mid-task** | Evidence queues. **Custody validation and money release stay pending** until server ack. Never auto-completed. | — | SE-I06 |
 | **Provider/webhook failure** | Reconciliation case opened. **Buyer refunds are never gated on the fund.** | Provider arrangement | B+I-13 |
 | **Attribution token tampered** | **Fails closed** — pays nobody, raises an alert. Never pays a random reseller. | — | SP-I09 |
-| **Self-dealing / fake referral** (gated Cercle) | Related-party tiers: same identity/phone/wallet → **auto-void**; shared device/household → **manual review**. | — | SP-I17 |
+| **Self-dealing / fake referral** (gated Cercle) | Related-party tiers: same identity/phone/wallet → **auto-void**; shared device/household → **manual review**. On a confirmed violation the commission **stays with the platform** — never returned to the seller, who is never told (founder 2026-09-17). | — | SP-I17 |
 | **Stock runs out mid-campaign** (gated) | Offers and campaigns **auto-pause**. Advertised benefits stop being advertised. | — | B+I-03 |
 
 ---
@@ -704,10 +711,10 @@ Performance budgets are named at E0 and enforced: 60fps feel on a 1GB device, sk
 | **Protection Fund opening capital + allocation %** | Launch | Seed conservative, calibrate to pilot loss |
 | Merchant-of-record & agency model | Legal | — |
 | Buyer-facing legal disclosure of who is responsible for what | Launch | — |
-| Consent / data retention / deletion (BF law) | Launch | Strictest |
+| Consent / data retention / deletion (BF law) | Launch | **Decided 2026-12-03** (founder card « 30 days after it ends »): a buyer's phone, map pin, landmark and voice note are erased everywhere 30 days after her order ends (delivered, or its refund closed); an open refund keeps them until it closes. Consent and the rest of Burkina law: still open, strictest. |
 | Delivery fee table + zones + min-margin gate | Séra pricing | — |
 | Category floor + final launch/prohibited categories | Catalog | Conservative list |
-| Tax / invoice / record retention | Launch | Retain everything |
+| Tax / invoice / record retention | Launch | Retain everything: amounts and order history only; never a buyer's contact past the 30 days above |
 | **PackLab:** the three ceiling values · restock multiple · upgrade score · platform-as-owner legal structure | B+9 | Gate closed |
 | **Cercle:** campaign-allocation structure at the partner · MoMo top-up legality · moderation SLA | SP9 | Gate closed |
 | **⚠ Where the platform Ops console lives** (recommend a fifth repo `platform`) — see Part 9 | Fund, claims, reconciliation, moderation, T&S, kill-switches | **Undecided — ops functions are specified but homeless** |
