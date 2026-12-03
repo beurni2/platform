@@ -5,6 +5,38 @@ decision, every safest-default applied on an open ⏳, every founder override.
 
 ---
 
+## 2026-12-03 · RESTAURATION-TRACE-4 + canon 3.33.0 — a fund-book rewind leaves a trace, and platform leaves its July canon pin · lane O9 + coordinator · on the branch, NOT merged, NOT deployed
+
+**Founder.** Batch 18 « You can start building the next batch » (2026-12-03 08:10 UTC); his « Ok » on the rule-book items (12:06 UTC) gave canon 3.33.0. This work stays on this machine until he answers the batch report.
+
+**What changed.**
+- *The fund book's rewind names its object by fingerprint.* The rewind door names the object by the SHA-256 of `<classe>:<nom>` in every 2xx answer and in its one log line, never by the name. The run prints that fingerprint once and writes it, with the act and every bookmark it printed, to the run's summary.
+- *A restart is confirmed or said as not.* The restart answers 202 only when the book stopped itself for the rewind; any other failure answers 503 `redemarrage_non_confirme`. After a rewind's restart, a book still at the bookmark of just before turns the run red (« Rewind still waiting »).
+- *A rewind key left behind turns a release red.* protection-deploy and rollback end with a step, run always, that reads the key names of the live versions and turns red when the rewind key is there. It never takes a key off.
+- *The secret scan knows a rewind key.* It reads every tracked text file and zip member and runs on the board with its positive, legal and negative fixtures.
+- *Runbook.* How to tell whether the book was rewound (a summary with the fingerprint and no return line is not enough: open the log), to write the whole fund desk down before a rewind and compare it after, how long a run takes, what each answer means; a look changes no data, and like every run it can be the restart a waiting rewind needs. ROLLBACK.md points to « Rewind key still on this service ».
+- *Canon 3.33.0.* contracts and kernel-types leave the July pin for platform-contracts 803a35d; ui-tokens and i18n keep theirs; 12 docs copied and drift-checked; rules notes (Law 1's fees at 0; the canon's section 5 is each app's view).
+
+**What did not change.** No money rule, no fund-desk answer, no console screen.
+
+**Evidence.** Protection service on its real Worker under Miniflare: 192 / 192 over 15 files on the slice; the secret scan's positive fixture passes and each of its nine negatives fails alone; deploy-chain-locked OK. A summary that keeps an instant is proven by a mutation (red, restored, checked with `cmp`).
+
+**Verifier (ONE pass, fresh context, handled once by the coordinator, not re-inspected).** 0 blocker, 0 major, 2 minor, 5 notes. Fixed: the summary's instant is tested; the runbook's « Was this book rewound? » is exact; a look changes no data and can be a waiting rewind's restart; ROLLBACK.md's pointer. Journalled, not changed: two optional summary lines, and an empty « after » list the real door cannot produce.
+
+**Board (coordinator, at `971d1c1`).** Build 2 / 2, typecheck 3 / 3, ops-console 87, protection-service 193, drift-check OK at 3.33.0; ALL GATES GREEN.
+
+**Release.** The protection service is deployed (its inputs moved) and the ops console published, after his word.
+
+---
+
+## 2026-11-30 · BOITE-CLES-1 — MERGED
+
+**Founder.** On the batch 11 report he wrote « Go » (2026-11-30 18:26 UTC): push, open the pull requests, wait for green, then merge and release in the reported order. Every deploy waited for his approval in the `production` environment.
+
+**Merge.** PR #10 merged as `023139a` (merge commit, the branch shas kept), right after the canon. On main: ci 51 green on its first attempt. Nothing here deploys in this batch: the change is the release check alone.
+
+---
+
 ## 2026-11-30 · BOITE-CLES-1 — the release check keeps every key a workflow reads inside its environment · coordinator · on the branch, NOT merged
 
 **Founder.** Batch 11 « go » (2026-11-30 16:13 UTC), on the plan shown to him, and his card « Only after your go » (this work stays on this machine until he answers the report).

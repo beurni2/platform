@@ -43,12 +43,21 @@
  * Every path holding `/__restauration/` is answered 404 before anything else,
  * because the pass-through below would otherwise hand it to the book's
  * restore side with the fund key alone. Its line adds `classe` and `action`,
- * never the book's name.
+ * and, once the whole body passed, `empreinte` (the object's fingerprint, also
+ * in every 2xx answer) — never the book's name.
  */
 
 import { FondsDO, FONDS_BOOK_NAME } from './fund-do.js';
 import { writeLine, type Level } from './log.js';
-import { CLASSES_RESTAURATION, RESTAURATION_PREFIX, corpsObjet, lireDemande, type Vu } from './restauration.js';
+import {
+  CLASSES_RESTAURATION,
+  RESTAURATION_PREFIX,
+  corpsObjet,
+  empreinteDe,
+  lireDemande,
+  redemarrageConfirme,
+  type Vu,
+} from './restauration.js';
 
 export { FondsDO };
 
@@ -173,9 +182,16 @@ function logRequest(request: Request, started: number, outcome: { status: number
     ...(orderId !== undefined ? { orderId } : {}),
     ...(vu.classe !== undefined ? { classe: vu.classe } : {}),
     ...(vu.action !== undefined ? { action: vu.action } : {}),
+    ...(vu.empreinte !== undefined ? { empreinte: vu.empreinte } : {}),
     // The class only: a message can carry the very data this line must not.
     ...('error' in outcome ? { error: outcome.error instanceof Error ? outcome.error.constructor.name : 'unknown' } : {}),
   });
+}
+
+/** A 2xx answer of the book, with the object's fingerprint added; any other answer as it came. */
+async function avecEmpreinte(res: Response, empreinte: string): Promise<Response> {
+  if (!res.ok) return res;
+  return Response.json({ ...((await res.json()) as Record<string, unknown>), empreinte }, { status: res.status });
 }
 
 async function restauration(request: Request, env: Env, vu: Vu): Promise<Response> {
@@ -190,6 +206,8 @@ async function restauration(request: Request, env: Env, vu: Vu): Promise<Respons
   const lu = lireDemande(body, Date.now(), vu);
   if ('refus' in lu) return Response.json({ ok: false, ...lu.refus }, { status: 400 });
   const { classe, nom, action } = lu.demande;
+  const empreinte = await empreinteDe(classe, nom);
+  vu.empreinte = empreinte;
   const ns = (env as Restaurables)[classe];
   const stub = ns.get(ns.idFromName(nom));
   // A new request carrying only the object side's body: never the caller's key.
@@ -198,12 +216,13 @@ async function restauration(request: Request, env: Env, vu: Vu): Promise<Respons
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(corpsObjet(lu.demande)),
   });
-  if (action !== 'redemarrer') return stub.fetch(objet);
+  if (action !== 'redemarrer') return avecEmpreinte(await stub.fetch(objet), empreinte);
   try {
-    return await stub.fetch(objet);
-  } catch {
-    // The book aborted itself mid-answer: that is the restart.
-    return Response.json({ ok: true, redemarre: true }, { status: 202 });
+    return avecEmpreinte(await stub.fetch(objet), empreinte);
+  } catch (e) {
+    // The book aborting itself mid-answer for the rewind is the restart; any other failure is not one.
+    if (redemarrageConfirme(e)) return Response.json({ ok: true, redemarre: true, empreinte }, { status: 202 });
+    return Response.json({ ok: false, raison: 'redemarrage_non_confirme' }, { status: 503 });
   }
 }
 

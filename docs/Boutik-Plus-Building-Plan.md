@@ -81,7 +81,7 @@ Every mock (Séra handoff, Shop-Plus projection, provider) passes the **mock-cer
 | Slice | Size | DoD |
 |---|---|---|
 | **B6.1 Fulfillment lifecycle** | M | Accept/reject; prepare in **inspectable outer packaging**; locked variant/qty/`sellerNet`/deadline; timeout → refund saga. |
-| **B6.2 Package-readiness gate** ⚠ | M | **« Produit prêt »** with photo + **`sellerReadinessChallenge`** (short-TTL) + qty/variant/availability → **only then enters dispatch queue**. **CI: no pickup task before readiness; readiness challenge distinct from all other secrets.** |
+| **B6.2 Package-readiness gate** ⚠ | M | **« Produit prêt »** with photo + **`sellerReadinessChallenge`** (short-TTL) + qty/variant/availability → **only then enters dispatch queue**. **CI: no pickup task before readiness; readiness challenge distinct from all other secrets.** A package of several orders (COLIS-FOURNISSEUR-1, founder ruling 2026-09-23) is made ready in ONE act — one photo and ONE challenge for the whole package (founder ruling 2026-09-29), one confirmation per order under it — and dispatched only when every order in it is ready. The challenge is never displayed: it binds each confirmation to that one fresh act. |
 | **B6.3 Séra pickup verification + custody seal** ⚠ | L | Rider verifies **objective conformity** vs locked order → mismatch → **refuse custody, buyer refunded, no round-trip**; pass → **custody seal registered → custody begins**. **Invariant B+I-14** (provisional). *(Séra mocked, contract-honouring.)* **CI: custody only after verification + custody-seal; buyerDropCode never in readiness evidence.** |
 
 ### M7 — Settlement (Protection-Fund-aware; seller never debited)
@@ -123,7 +123,7 @@ Device matrix (low-end Android, low storage, app-kill, interrupted upload, offli
 | Verification/progression thresholds | M0/M3 | provisional limits |
 | Launch/prohibited categories + floor | M2/M4 | block category; floor ≥5,000 |
 | Merchant-of-record & agency model | pilot | conservative disclosure |
-| Tax/invoice/retention | pilot | retain; no irreversible payout |
+| Tax/invoice/retention | pilot | retain amounts and history; a buyer's contact follows the 30-day rule; no irreversible payout |
 | **PackLab build gate + platform-owner legal/merchant structure** | all of Phase 5 | PackLab stays direction, not work order |
 | **Three ceiling values** (cash cap · catalog-share % · GMV glide) | B9.5 | strictest safe defaults; recede readiness-gated |
 | **PackLab policy set** (restock multiple X · six-question + upgrade score · Media-Kit funding split · handling-class standards · electronics-gate criteria) | B9.x | strictest safe defaults |

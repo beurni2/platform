@@ -33,6 +33,8 @@ So after a rollback, read the run's yellow warnings: each one names a key that w
 
 Until that is done, whatever relies on that key (another service, the console, a phone) can be refused.
 
+Every rollback run, the ones that only list versions too, ends by reading the key names of the live versions. If `RESTAURATION_CLE` (the rewind door's key) is on one of them, the run turns red with « Rewind key still on this service », even though the rollback itself went through. `RESTAURATION.md` says why and how to remove it.
+
 ### When Cloudflare refuses
 
 Cloudflare will not roll back across a change to the service's stored objects (a Durable Object class added, renamed or deleted, or a migration), or to a version whose links to other parts (bindings) were since removed. Then there is no way back, only forward: undo the change on `main` (a revert, reviewed like any change), let the checks go green, and release again.

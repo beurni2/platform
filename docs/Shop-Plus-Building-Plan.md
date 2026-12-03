@@ -57,7 +57,7 @@ Every mock (Boutik+ projection, Séra delivery/handoff, provider) passes the **m
 |---|---|---|
 | **SP3.1 Attribution resolution + lock** ⚠ | M | Validate token → name reseller → quote locks `reseller_id` → immutable at confirmation; collision policy; no silent supplier/direct. |
 | **SP3.2 Immutable reconciling Quote + reservation** ⚠ | L | Quote carries the **full waterfall + paymentMode + amountPaidAtCheckout/amountDueAtDelivery**; **reconciles (CI)**; short reservation (atomic). No confirmed order without funded legs. |
-| **SP3.3 Two-option payment (paymentLegs)** ⚠ | L | **A: full leg; B: delivery leg now, product leg due**; provider sandbox; **idempotent (no duplicate charge)**; **« À payer maintenant / à la livraison »** UI (§6.1 copy, no « escrow »); Option-B eligibility gate (tier/category/price/zone/buyer). |
+| **SP3.3 Two-option payment (paymentLegs)** ⚠ | L | **A: full leg; B: delivery leg now, product leg due**; provider sandbox; **idempotent (no duplicate charge)**; **« À payer maintenant / à la livraison »** UI (§6.1 copy, no « escrow »); Option-B eligibility gate (tier/category/price/zone/buyer) (tier/category/price/zone open by the 2026-08-12 override; buyer enforced). |
 
 ### M4 — Tracking, inspection, door payment & problem path
 | **SP4.1 Buyer-safe tracking** | M | Responsible next party; masked relay; no exact rider tracking. |
@@ -66,10 +66,10 @@ Every mock (Boutik+ projection, Séra delivery/handoff, provider) passes the **m
 
 ---
 
-## Phase 3 — Discovery, retention, risk
-### M5 — Store discovery
-| **SP5.1 store_index (deterministic)** ⚠ | L | Découvrir/Rechercher return **STORES**; matching-item preview only; **not a product pool**. |
-| **SP5.2 Discoverable toggle + moderation** | S | Off by default; store-name moderation. |
+## Phase 3 — Retention, risk
+### M5 — Store-name moderation *(amended 2026-09-17 — founder: no cross-reseller discovery, SP-I05)*
+| ~~**SP5.1 store_index (deterministic)**~~ | — | **RETIRED 2026-09-17 (founder).** A buyer reaches a store only through that reseller's signed link or QR; no directory, no search across stores, on any buyer surface. |
+| **SP5.2 Store-name moderation** | S | Store-name moderation on create/rename. *(The « discoverable » toggle is retired with SP5.1: without a directory it decided nothing; the wire field stays as the published/en-ligne fact — and since 2026-10-02 (founder) a vitrine whose en-ligne fact is false is closed to buyers, Build-Spec §4.1.)* |
 
 ### M6 — Revenus, reputation, Clients + buyer/related-party risk
 | **SP6.1 Earnings read model (net)** | M | Projected/Locked/Eligible/Payable/Processing/Paid/Held/Adjusted (**net**, traced); **20% real from launch**; no withdrawal. |
@@ -112,9 +112,9 @@ Parrainage (reward reserved at referral, released only on validated delivery; **
 |---|---|---|
 | Aggregator + BCEAO perimeter + two-leg/refund fees + auth-capture | M3 real money | sandbox; *pending* |
 | Buyer-facing legal disclosure | M3/pilot | conservative disclosure |
-| Customer consent/retention/deletion | M6.3 | minimum-data; explicit consent |
+| Customer consent/retention/deletion | M6.3 | minimum-data; explicit consent; a buyer's phone, map pin, landmark and voice note are erased 30 days after her order ends (delivered, or its refund closed), an open refund keeping them until it closes (founder 2026-12-03) |
 | Category markup caps | M1.3 | tight cap; tune on pilot |
-| Tax/invoice | pilot | retain |
+| Tax/invoice | pilot | retain amounts and history; a buyer's contact follows the 30-day rule |
 | **Cercle build gate (spec §12; North Star §33)** | all of Phase C | Cercle stays direction, not work order |
 | **Campaign-allocation structure at partner** (per-campaign blocking, refund/release, top-up legality) | C1.3 · C3 top-up | settled-earnings allocation only; top-up *pending* |
 | **Cercle policy set** (moderation owner/SLA, min-review count, frequency limits, buyer-fault benefit per recipe, first-order fraud thresholds) | C1.x/C3 | strictest safe defaults |
