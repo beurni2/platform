@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -46,6 +47,8 @@ const CLE_NEXT = 'test-cle-restauration-suivante-0003';
 const OTHER = 'test-cle-autre-0004';
 const ZERO = '00000000-00000000-00000000-00000000000000000000000000000000';
 const DAY_MS = 86_400_000;
+/** The object's fingerprint, as the door must give it: SHA-256 of `<classe>:<nom>` in UTF-8, lowercase hex. */
+const empreinte = (classe: string, nom: string): string => createHash('sha256').update(`${classe}:${nom}`, 'utf8').digest('hex');
 
 // The deployed Durable Object bindings, read from the deploy's own file.
 const { unstable_readConfig } = await import('wrangler');
@@ -245,7 +248,7 @@ describe('the door opens only with its own key, and the object is never reached 
       ).toStrictEqual(REFUSED);
       expect(objectFiles(book.dir), 'the restore key reached no object through the book').toEqual([]);
 
-      expect(await door(book, bearer(CLE), regarder())).toStrictEqual({ status: 200, body: { ok: true, maintenant: ZERO } });
+      expect(await door(book, bearer(CLE), regarder())).toStrictEqual({ status: 200, body: { ok: true, maintenant: ZERO, empreinte: empreinte('FONDS', FONDS_BOOK_NAME) } });
       expect(objectFiles(book.dir), 'the door reached the book it named, and only it').toEqual([await fileOf(book, 'FONDS', FONDS_BOOK_NAME)]);
     },
     LIMIT,
@@ -255,7 +258,7 @@ describe('the door opens only with its own key, and the object is never reached 
     'the key has no twin: a value left in RESTAURATION_CLE_NEXT opens nothing, beside the key or alone',
     async () => {
       const both = worker({ ops: OPS_KEY, cle: CLE, next: CLE_NEXT });
-      expect(await door(both, bearer(CLE), regarder())).toStrictEqual({ status: 200, body: { ok: true, maintenant: ZERO } });
+      expect(await door(both, bearer(CLE), regarder())).toStrictEqual({ status: 200, body: { ok: true, maintenant: ZERO, empreinte: empreinte('FONDS', FONDS_BOOK_NAME) } });
       for (const body of [regarder(), restaurer(), redemarrer()]) {
         expect(await door(both, bearer(CLE_NEXT), body), `beside the key: ${body.action}`).toStrictEqual(REFUSED);
       }
@@ -372,7 +375,7 @@ describe('regarder answers the current bookmark of every class in the list, thro
         for (const nom of ['test-objet-regarde', 'n'.repeat(200)]) {
           expect(await door(book, bearer(CLE), { classe, nom, action: 'regarder' }), `${classe} ${nom.length}`).toStrictEqual({
             status: 200,
-            body: { ok: true, maintenant: ZERO },
+            body: { ok: true, maintenant: ZERO, empreinte: empreinte(classe, nom) },
           });
           reached.push(await fileOf(book, classe, nom));
         }
@@ -421,7 +424,7 @@ describe('redemarrer restarts the book and keeps what it holds', () => {
     async () => {
       const book = worker({ ops: OPS_KEY, cle: CLE });
       expect(await openClaim(book, 'exercice-a'), 'claim opened with the fund key').toBe(201);
-      expect(await door(book, bearer(CLE), redemarrer())).toStrictEqual({ status: 202, body: { ok: true, redemarre: true } });
+      expect(await door(book, bearer(CLE), redemarrer())).toStrictEqual({ status: 202, body: { ok: true, redemarre: true, empreinte: empreinte('FONDS', FONDS_BOOK_NAME) } });
 
       expect(await orderIds(book), 'the book after the restart').toStrictEqual(['exercice-a']);
       const journal = await call(book, '/journal', { headers: bearer(OPS_KEY) });
@@ -430,7 +433,7 @@ describe('redemarrer restarts the book and keeps what it holds', () => {
       ).toStrictEqual([['protection.claim_opened.v1', 'exercice-a']]);
       expect(await door(book, bearer(CLE), regarder()), 'the book answers again after its restart').toStrictEqual({
         status: 200,
-        body: { ok: true, maintenant: ZERO },
+        body: { ok: true, maintenant: ZERO, empreinte: empreinte('FONDS', FONDS_BOOK_NAME) },
       });
     },
     LIMIT,
@@ -508,9 +511,9 @@ describe('from outside, nothing reaches the object side', () => {
   );
 });
 
-describe('the door’s request line names the route, the class, the action and the status — never the name or the key', () => {
+describe('the door’s request line names the route, the class, the action, the fingerprint and the status — never the name or the key', () => {
   it(
-    'regarder, redemarrer, a refused class and a missing key each write one line of that shape, and no name or key is in the output',
+    'regarder, redemarrer, a refused class and a missing key each write one line of that shape (the fingerprint once the body passed), and no name or key is in the output',
     async () => {
       const cap = new Capture();
       const book = worker({ ops: OPS_KEY, cle: CLE }, cap);
@@ -542,8 +545,8 @@ describe('the door’s request line names the route, the class, the action and t
         durationMs: expect.any(Number),
         ...more,
       });
-      expect(await onlyLineFor(cap, 'cid-regarder')).toStrictEqual(frame('cid-regarder', 'info', 200, { classe: 'FONDS', action: 'regarder' }));
-      expect(await onlyLineFor(cap, 'cid-redemarrer')).toStrictEqual(frame('cid-redemarrer', 'info', 202, { classe: 'FONDS', action: 'redemarrer' }));
+      expect(await onlyLineFor(cap, 'cid-regarder')).toStrictEqual(frame('cid-regarder', 'info', 200, { classe: 'FONDS', action: 'regarder', empreinte: empreinte('FONDS', NOM) }));
+      expect(await onlyLineFor(cap, 'cid-redemarrer')).toStrictEqual(frame('cid-redemarrer', 'info', 202, { classe: 'FONDS', action: 'redemarrer', empreinte: empreinte('FONDS', NOM) }));
       expect(await onlyLineFor(cap, 'cid-classe')).toStrictEqual(frame('cid-classe', 'info', 400));
       expect(await onlyLineFor(cap, 'cid-sans-cle')).toStrictEqual(frame('cid-sans-cle', 'warn', 401));
       expect([NOM, CLASSE, CLE, OPS_KEY].filter((s) => cap.text.includes(s))).toEqual([]);

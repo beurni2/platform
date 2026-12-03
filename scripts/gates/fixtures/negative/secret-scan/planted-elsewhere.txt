@@ -1,0 +1,4 @@
+NEGATIVE FIXTURE (secret-scan) — a value the Expo gate's fixtures plant in the
+app repositories. Platform has no Expo gate, so nothing here excuses it. Not a
+real token. The gate must refuse this file alone.
+EXPO_TOKEN=dotenvLeak0192837465

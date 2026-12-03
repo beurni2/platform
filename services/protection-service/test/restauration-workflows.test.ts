@@ -334,7 +334,7 @@ describe('restauration.yml — a rewind of the live book, behind the founder’s
       expect(out.stdout, `HTTP ${code} (${raison})`).toContain(want);
     }
     const order = [
-      branch.indexOf('echo "maintenant (before the rewind): $AVANT"'),
+      branch.indexOf('dire "maintenant (before the rewind): $AVANT"'),
       branch.indexOf('porte restaurer'),
       branch.indexOf('Nothing was scheduled."'),
       branch.indexOf('*) echo "::error title=The rewind may be set::'),

@@ -8,7 +8,9 @@
  *    Worker's door can reach it: the Worker answers 404 to every incoming path
  *    that holds the prefix.
  *  · THE WORKER SIDE — the fixed list of books the door may name, and the
- *    check of every field before any object is touched.
+ *    check of every field before any object is touched. Once they pass, the
+ *    object is named by its fingerprint alone (the service's line and every
+ *    2xx answer), so a later look can be matched to an earlier rewind.
  *
  * A rewind is for a disaster that damaged a whole book, never for one record:
  * « Ops never edits the ledger » still stands for every single record
@@ -30,6 +32,8 @@ const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
 const AVANCE_MAX_MS = 60_000;
 /** Cloudflare keeps a book's history for 30 days; an older moment cannot be reached. */
 const RECUL_MAX_MS = 30 * 86_400_000;
+/** The reason the book gives its own abort: the door reads it back to know the restart was this one. */
+const RAISON_REDEMARRAGE = 'restauration';
 
 function json(body: unknown, status: number): Response {
   return Response.json(body, { status });
@@ -41,7 +45,7 @@ export async function repondreRestauration(state: DurableObjectState, request: R
   const action = new URL(request.url).pathname.slice(RESTAURATION_PREFIX.length);
   if (request.method.toUpperCase() !== 'POST') return json({ error: 'not_found' }, 404);
   if (action === 'redemarrer') {
-    state.abort('restauration');
+    state.abort(RAISON_REDEMARRAGE);
     // Never delivered while the abort works: an answer here means the book did not restart.
     return json({ ok: false, raison: 'redemarrage_absent' }, 500);
   }
@@ -73,10 +77,29 @@ export type Refus =
   | { readonly raison: 'corps_invalide' }
   | { readonly raison: 'champ_invalide' | 'champ_inconnu'; readonly champ: string };
 
-/** What the request line may name: only values found on their fixed lists. */
+/** What the request line may name: only values found on their fixed lists,
+ * and the object's fingerprint once the whole body passed. */
 export interface Vu {
   classe?: string;
   action?: string;
+  empreinte?: string;
+}
+
+/** SHA-256 of `<classe>:<nom>` in UTF-8, lowercase hex: the same object always
+ * gives the same value, and the value never gives the name back. */
+export async function empreinteDe(classe: string, nom: string): Promise<string> {
+  const octets = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${classe}:${nom}`)));
+  return Array.from(octets, (o) => o.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * The stub call failing because the book aborted itself for the rewind, as
+ * this runtime hands it to the caller (measured: its reason as the message,
+ * and the reset mark). A thrown error has no reset mark; another reset has
+ * another reason — neither is a restart this door asked for.
+ */
+export function redemarrageConfirme(e: unknown): boolean {
+  return e instanceof Error && e.message === RAISON_REDEMARRAGE && (e as { durableObjectReset?: unknown }).durableObjectReset === true;
 }
 
 function instantRecevable(v: unknown, now: number): boolean {

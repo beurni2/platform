@@ -16,6 +16,10 @@ name: restauration
 #                  happens now, then reads its bookmark again.
 #   · redemarrer — restarts the book alone.
 #
+# Every act prints the object's fingerprint (the SHA-256 of its class and
+# name, never the name) and writes it, with the act and the bookmarks, to the
+# run's summary: « was this book rewound? » is answered by matching it.
+#
 # THE KEY lives for this run only: made here, written on the Worker as
 # RESTAURATION_CLE, used, and ALWAYS deleted at the end. No other key or
 # setting is written.
@@ -136,7 +140,12 @@ jobs:
           BASE="${BASE_0%/}"
           [ -n "$BASE" ] || { echo "::error::PROTECTION_BASE is empty: the Worker's address is unknown"; exit 1; }
           HDR="$(mktemp)"; BODY="$(mktemp)"; OUT="$(mktemp)"
-          trap 'rm -f "$HDR" "$BODY" "$OUT"' EXIT
+          # What is said about the object also goes to the run's summary when the step
+          # ends, red or green, so a later look can find this run by its fingerprint.
+          RESUME=()
+          dire() { echo "$1"; RESUME+=("$1"); }
+          resume() { { echo "### restauration: $ACTION on protection-service"; for l in "${RESUME[@]}"; do echo "- $l"; done; } >> "$GITHUB_STEP_SUMMARY"; }
+          trap 'rm -f "$HDR" "$BODY" "$OUT"; resume' EXIT
           CLE="$(openssl rand -hex 32)"
           echo "::add-mask::$CLE"
           printf 'Authorization: Bearer %s\n' "$CLE" > "$HDR"
@@ -155,9 +164,10 @@ jobs:
             corps "$1" "${2:-}"
             CODE="$(curl -sS -m 30 -o "$OUT" -w '%{http_code}' -X POST -H @"$HDR" -H 'Content-Type: application/json' --data-binary @"$BODY" "$BASE/ops/restauration")" || CODE=000
           }
-          # Prints a bookmark field of the answer, or nothing.
+          # Prints a bookmark field of the answer, or nothing; from the fingerprint
+          # field, only 64 lowercase hex.
           champ() {
-            node -e 'try { const v = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))[process.argv[2]]; console.log(typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{8}-[0-9a-f]{8}-[0-9a-f]{32}$/.test(v) ? v : ""); } catch { console.log(""); }' "$OUT" "$1"
+            node -e 'try { const v = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))[process.argv[2]]; const forme = process.argv[2] === "empreinte" ? /^[0-9a-f]{64}$/ : /^[0-9a-f]{8}-[0-9a-f]{8}-[0-9a-f]{8}-[0-9a-f]{32}$/; console.log(typeof v === "string" && forme.test(v) ? v : ""); } catch { console.log(""); }' "$OUT" "$1"
           }
           # Prints the door's machine words (raison, champ), never anything else.
           raison() {
@@ -177,18 +187,25 @@ jobs:
           done
           [ "$CODE" = 200 ] || { echo "::error::the door answered HTTP $CODE ($(raison)). Nothing was changed."; exit 1; }
           AVANT="$(champ maintenant)"
+          # The poll's look names the object by its fingerprint, once for every act.
+          EMPREINTE="$(champ empreinte)"
+          if [ -n "$EMPREINTE" ]; then
+            dire "empreinte (this object's fingerprint): $EMPREINTE"
+          else
+            echo "::warning title=No fingerprint::the door gave no fingerprint for this object, so this run cannot be found by it later. The live service is a release from before fingerprints; the act goes on."
+          fi
 
           case "$ACTION" in
           regarder)
           porte regarder "$INSTANT"
           [ "$CODE" = 200 ] || { echo "::error::regarder answered HTTP $CODE ($(raison)). Nothing was changed."; exit 1; }
-          echo "maintenant: $(champ maintenant)"
-          if [ -n "$INSTANT" ]; then echo "aInstant ($INSTANT): $(champ aInstant)"; fi
+          dire "maintenant: $(champ maintenant)"
+          if [ -n "$INSTANT" ]; then dire "aInstant ($INSTANT): $(champ aInstant)"; fi
           ;;
           restaurer)
           [ -n "$MARQUE" ] || { echo "::error::restaurer needs a marque: run regarder first. Nothing was changed."; exit 1; }
           [ -n "$AVANT" ] || { echo "::error::the door gave no bookmark for now, so a rewind could not be cancelled. Nothing was changed."; exit 1; }
-          echo "maintenant (before the rewind): $AVANT"
+          dire "maintenant (before the rewind): $AVANT"
           porte restaurer "$MARQUE"
           if [ "$CODE" != 200 ]; then
             # Only a refusal, or the book saying the restore call itself threw, is sure:
@@ -205,7 +222,7 @@ jobs:
             echo "::error title=The rewind is set but no undo bookmark came back::the book was not restarted. To cancel the rewind, run this again with action restaurer and marque $AVANT (the book just before this run)."
             exit 1
           fi
-          echo "retour: $RETOUR"
+          dire "retour: $RETOUR"
           echo "to undo, run this again with action restaurer and marque $RETOUR"
           porte redemarrer
           if [ "$CODE" != "202" ]; then
@@ -217,7 +234,13 @@ jobs:
             if [ "$(date +%s)" -ge "$DEADLINE" ]; then echo "::error::the book restarted but does not answer regarder (HTTP $CODE)"; exit 1; fi
             sleep 3
           done
-          echo "maintenant (after the rewind): $(champ maintenant)"
+          # A book that still reads the bookmark of just before has not started again: the rewind waits.
+          APRES="$(champ maintenant)"
+          if [ "$APRES" = "$AVANT" ]; then
+            echo "::error title=Rewind still waiting::the rewind is still waiting: the book has not restarted (its bookmark is still $AVANT). To cancel it, run this again with action restaurer and marque $RETOUR. To make it happen now, run this again with action redemarrer."
+            exit 1
+          fi
+          dire "maintenant (after the rewind): $APRES"
           ;;
           redemarrer)
           porte redemarrer
