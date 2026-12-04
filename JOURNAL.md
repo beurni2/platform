@@ -5,6 +5,20 @@ decision, every safest-default applied on an open ⏳, every founder override.
 
 ---
 
+## 2026-12-04 · Batch 18 on platform (RESTAURATION-TRACE-4 + canon 3.33.0) — MERGED; protection service DEPLOYED; ops console PUBLISHED
+
+**Founder.** « Go for batch 18 » (2026-12-03 23:12 UTC): push, open the pull requests and release in the report's order. Each deploy waited for his approval in the `production` environment.
+
+**Merge.** PR #11 merged as `031d5b5` (merge commit). On main: ci 55 green.
+
+**Deployed from main at `031d5b5`, protection first (the deploy order).** protection-deploy 13 (id 47226665927) green at 00:21 UTC: « PROVENANCE OK — live protection Worker is 031d5b5… speaking canon 3.33.0 », and the rewind key is not on the protection service. ops-console-deploy 6 (id 47235625134) green at 03:32 UTC: « deploy allowed — 031d5b5094b0e9d9c323abdccf611d188b391647 is main's newest commit and ci passed on it », the console's two files uploaded and its Pages deployment complete.
+
+**Correction to the slice entry below.** It says « contracts and kernel-types leave the July pin ». Platform pins contracts alone (with i18n and ui-tokens, which keep theirs); it has no kernel-types pin. The pull request's text was right.
+
+**Not checked.** The live services were not called from here beyond what the release steps do.
+
+---
+
 ## 2026-12-03 · RESTAURATION-TRACE-4 + canon 3.33.0 — a fund-book rewind leaves a trace, and platform leaves its July canon pin · lane O9 + coordinator · on the branch, NOT merged, NOT deployed
 
 **Founder.** Batch 18 « You can start building the next batch » (2026-12-03 08:10 UTC); his « Ok » on the rule-book items (12:06 UTC) gave canon 3.33.0. This work stays on this machine until he answers the batch report.
