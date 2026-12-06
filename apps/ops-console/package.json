@@ -16,8 +16,8 @@
   },
   "dependencies": {
     "@platform/protection-service": "workspace:*",
-    "@platform/contracts": "git+https://github.com/beurni2/platform-contracts.git#803a35df6da462794162bacf8689bd5ff567d71f&path:packages/contracts",
-    "@platform/i18n": "git+https://github.com/beurni2/platform-contracts.git#34c15698550d7f8a35addfbd741416a658d0e76d&path:packages/i18n",
+    "@platform/contracts": "git+https://github.com/beurni2/platform-contracts.git#8e5b0feac2c4f0902f2c660a265caae5552e9303&path:packages/contracts",
+    "@platform/i18n": "git+https://github.com/beurni2/platform-contracts.git#8e5b0feac2c4f0902f2c660a265caae5552e9303&path:packages/i18n",
     "@platform/ui-tokens": "git+https://github.com/beurni2/platform-contracts.git#67bda02646019cb4ab28a16fadf388b522da2799&path:packages/ui-tokens"
   },
   "devDependencies": {
