@@ -13,7 +13,8 @@ name: log-check
 # lines were read, a count per kind, the KEY PATHS where a hit sat (a path
 # segment that could itself be private is hidden), and a verdict — OK,
 # À REGARDER or NON LU. Never a value, a line, an id or Cloudflare's answer.
-# NON LU (nothing read, the token refused, a shape not understood) is never a
+# NON LU (nothing read, the token refused, a shape not understood, or an answer
+# as full as the run asks for, which may stop short of the window) is never a
 # pass: the run is green only when every service was read and none flagged.
 #
 # IT CHANGES NOTHING ANYWHERE: one read per service, no install, no build, no
