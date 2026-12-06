@@ -359,8 +359,11 @@ log "gate: deploy-only-main — proof of the first step of every deploy (must pa
 capture deploy-only-main-proof pass node scripts/gates/deploy-only-main-proof.mjs
 
 
-log "gate: live-watch — proof of the daily « live runs main » watch (must pass)"
+log "gate: live-watch — proof of the « live runs main » watch, three times a day (must pass)"
 capture live-watch-proof pass node scripts/gates/live-watch-proof.mjs
+
+log "gate: watch-age — proof of the « last passed » line each watch prints first (must pass)"
+capture watch-age-proof pass node scripts/gates/watch-age-proof.mjs
 
 log "gate: log-check — proof of the read-only log check: nothing read is never OK, nothing read is ever printed (must pass)"
 capture log-check-proof pass node scripts/gates/log-check-proof.mjs
