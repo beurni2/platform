@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page, type Route } from '@playwright/test';
 import { money } from '@platform/ui-tokens';
 
 /**
@@ -14,6 +14,14 @@ import { money } from '@platform/ui-tokens';
  *
  * Bound: this walk claims nothing about appearance — no layout, colour or
  * spacing. Those stay with the token, contrast and anatomy checks.
+ *
+ * When the book fails (the last three walks), only the network edge is
+ * touched, in two ways and no other: a read is cut before it reaches the
+ * service (the registre does not answer), or a GET read sent with a key the
+ * service no longer takes has its Authorization header swapped for the walk
+ * key, so the book opens as if that key still held when it was read. Nothing
+ * here ever answers on the service's behalf: every answer the walk asserts,
+ * every 401 included, is the real service's own.
  */
 
 test.use({ baseURL: 'http://127.0.0.1:4275' });
@@ -233,6 +241,146 @@ test('against the previous release of the service, the desk shows every claim on
   await expect(page.getByRole('button', { name: 'Voir les réclamations plus anciennes' })).toHaveCount(0);
   // An open claim keeps its one next step.
   await expect(page.locator('li.fd-claim[data-order="order-prev-1"]').getByRole('button', { name: 'Passer en examen' })).toHaveCount(1);
+
+  await expect(page.locator('.desk-title')).toHaveText('Fonds de protection');
+  expect(pageErrors).toEqual([]);
+});
+
+// A key the service does not take: it stands for a key that changed after the book was read.
+const STALE_KEY = 'test-fonds-walk-key-stale';
+const UNREACHABLE = 'Le registre ne répond pas — réessayer dans un moment.';
+const REFUSED = 'Clé refusée — entrer la bonne clé pour ouvrir le registre.';
+
+const seed = (request: APIRequestContext, path: string, data: unknown) =>
+  request.fetch(`${SERVICE}${path}`, { method: 'POST', headers: { Authorization: `Bearer ${WALK_KEY}` }, data });
+
+async function stateOf(request: APIRequestContext, orderId: string): Promise<string | undefined> {
+  return (await ledger<LedgerClaims>(request, '/claims')).claims.find((c) => c.claim.orderId === orderId)?.claim.state;
+}
+
+/** GET reads sent with the stale key are re-keyed to the walk key, except those `keepStale` names; every write goes as sent. */
+async function staleKeyReadsHold(page: Page, keepStale: (url: string) => boolean = () => false): Promise<void> {
+  await page.route(`${SERVICE}/**`, (route) => {
+    const req = route.request();
+    if (req.method() === 'GET' && req.headers()['authorization'] === `Bearer ${STALE_KEY}` && !keepStale(req.url())) {
+      return route.continue({ headers: { ...req.headers(), authorization: `Bearer ${WALK_KEY}` } });
+    }
+    return route.continue();
+  });
+}
+
+test('a book read that fails leaves « Réessayer », and pressing it reads the book with the same key', async ({ page, request }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (e) => pageErrors.push(e.message));
+  expect(
+    (await seed(request, '/claims', { orderId: 'order-relire-1', reason: 'mauvaise taille', faultClass: 'seller', amountFcfa: 3_000, evidenceBundleId: 'evb-relire-1' })).status(),
+  ).toBe(201);
+  const keys: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().startsWith(SERVICE) && r.method() !== 'OPTIONS') keys.push(r.headers()['authorization'] ?? '');
+  });
+
+  // The registre does not answer: its reads are cut before they reach it.
+  const cut = (route: Route) => route.abort('connectionrefused');
+  await page.route(`${SERVICE}/**`, cut);
+  await page.goto('/#/fonds-de-protection');
+  await page.locator('input[name="cle"]').fill(WALK_KEY);
+  await page.getByRole('button', { name: 'Ouvrir le registre' }).click();
+  await expect(page.locator('.fd-note--error')).toHaveText(UNREACHABLE);
+
+  // The way out is there, pressable, and reads the book again.
+  const again = page.getByRole('button', { name: 'Réessayer' });
+  await expect(again).toBeVisible();
+  await expect(again).toBeEnabled();
+  await page.unroute(`${SERVICE}/**`, cut);
+  const before = keys.length;
+  await again.click();
+  await expect(page.locator('li.fd-claim[data-order="order-relire-1"]')).toBeVisible();
+  await expect(page.locator('input[name="cle"]')).toHaveCount(0);
+  // The same key, kept: no door, and every read before and after went with it.
+  expect(keys.length - before).toBe(3);
+  expect(keys.every((k) => k === `Bearer ${WALK_KEY}`)).toBe(true);
+
+  await expect(page.locator('.desk-title')).toHaveText('Fonds de protection');
+  expect(pageErrors).toEqual([]);
+});
+
+test('an act the service refuses with 401 brings the key door; the right key opens the book and the act goes through; the refused key is never sent again', async ({
+  page,
+  request,
+}) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (e) => pageErrors.push(e.message));
+  expect(
+    (await seed(request, '/claims', { orderId: 'order-cle-1', reason: 'mauvaise taille', faultClass: 'seller', amountFcfa: 3_000, evidenceBundleId: 'evb-cle-1' })).status(),
+  ).toBe(201);
+  const writes: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().startsWith(SERVICE) && r.method() !== 'GET' && r.method() !== 'OPTIONS') writes.push(r.headers()['authorization'] ?? '');
+  });
+  await staleKeyReadsHold(page);
+
+  await page.goto('/#/fonds-de-protection');
+  await page.locator('input[name="cle"]').fill(STALE_KEY);
+  await page.getByRole('button', { name: 'Ouvrir le registre' }).click();
+  const row = page.locator('li.fd-claim[data-order="order-cle-1"]');
+  await expect(row).toBeVisible();
+
+  // The act goes with the stale key; the service refuses it itself.
+  await row.getByRole('button', { name: 'Passer en examen' }).click();
+  await expect(page.locator('input[name="cle"]')).toBeVisible();
+  await expect(page.locator('.fd-note--error')).toHaveText(REFUSED);
+  await expect(page.getByRole('button', { name: 'Passer en examen' })).toHaveCount(0);
+  expect(await stateOf(request, 'order-cle-1')).toBe('opened');
+
+  // The right key opens the book, and the next step is reachable.
+  await page.locator('input[name="cle"]').fill(WALK_KEY);
+  await page.getByRole('button', { name: 'Ouvrir le registre' }).click();
+  await row.getByRole('button', { name: 'Passer en examen' }).click();
+  await expect(page.locator('li.fd-claim[data-order="order-cle-1"]')).toHaveAttribute('data-state', 'under_review');
+  expect(await stateOf(request, 'order-cle-1')).toBe('under_review');
+  expect(writes).toEqual([`Bearer ${STALE_KEY}`, `Bearer ${WALK_KEY}`]);
+
+  await expect(page.locator('.desk-title')).toHaveText('Fonds de protection');
+  expect(pageErrors).toEqual([]);
+});
+
+test('« see older » refused with 401 brings the key door; the right key opens the book and the older page; the refused key is never sent again', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(60_000);
+  const pageErrors: string[] = [];
+  page.on('pageerror', (e) => pageErrors.push(e.message));
+  // More closed claims than one page, so « see older » is offered.
+  for (let i = 0; i < 21; i += 1) {
+    const orderId = `order-vieux-${String(i).padStart(2, '0')}`;
+    expect((await seed(request, '/claims', { orderId, reason: 'colis jamais pret', faultClass: 'buyer', amountFcfa: 2_000, evidenceBundleId: `evb-${orderId}` })).status()).toBe(201);
+    expect((await seed(request, `/claims/${orderId}/advance`, { to: 'closed_no_payout', closedReason: 'la cliente a renonce' })).status()).toBe(200);
+  }
+  const olderReads: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().startsWith(SERVICE) && r.method() === 'GET' && r.url().includes('before=')) olderReads.push(r.headers()['authorization'] ?? '');
+  });
+  // The first view's reads hold; the older page goes with the stale key, as sent.
+  await staleKeyReadsHold(page, (url) => url.includes('before='));
+
+  await page.goto('/#/fonds-de-protection');
+  await page.locator('input[name="cle"]').fill(STALE_KEY);
+  await page.getByRole('button', { name: 'Ouvrir le registre' }).click();
+  const older = page.getByRole('button', { name: 'Voir les réclamations plus anciennes' });
+  await older.click();
+  await expect(page.locator('input[name="cle"]')).toBeVisible();
+  await expect(page.locator('.fd-note--error')).toHaveText(REFUSED);
+  await expect(older).toHaveCount(0);
+
+  const closedRows = page.locator('li.fd-claim[data-state="closed_no_payout"]');
+  await page.locator('input[name="cle"]').fill(WALK_KEY);
+  await page.getByRole('button', { name: 'Ouvrir le registre' }).click();
+  await expect(closedRows).toHaveCount(20);
+  await older.click();
+  await expect(page.locator('li.fd-claim[data-order="order-vieux-00"]')).toBeVisible();
+  expect(olderReads).toEqual([`Bearer ${STALE_KEY}`, `Bearer ${WALK_KEY}`]);
 
   await expect(page.locator('.desk-title')).toHaveText('Fonds de protection');
   expect(pageErrors).toEqual([]);
