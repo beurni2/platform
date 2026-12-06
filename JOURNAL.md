@@ -5,6 +5,17 @@ decision, every safest-default applied on an open ⏳, every founder override.
 
 ---
 
+## 2026-12-06 · Batch 20 — two protection runs of 2026-11-28 added to the record
+
+Two runs of the protection service's release workflow were never written in this journal. Both were dispatched while the `production` environment's reviewer rule was being checked (the batch 6 entry below says « the environment's reviewer setting is being checked »). Neither changed the code that was live: both ran on `513b1a8`, the commit protection-deploy 7 had already put live.
+
+- **protection-deploy 8** (id 46087935433), dispatched 2026-11-28 00:27 UTC on `main` `513b1a8`. GitHub started its job 4 s after it was created, with no approval recorded: the reviewer rule was not yet enforced, which is what this run showed. The guard passed (« deploy allowed — 513b1a8… is main's newest commit and ci passed on it »), the Worker was uploaded again (version `04e8fe33`), the ops key was written again from the same repository secret, and « PROVENANCE OK — live protection Worker is 513b1a83… speaking canon 1.2.0 ». Approved by nobody; the founder's chat go for the batch 6 release covered this commit.
+- **protection-deploy 9** (id 46088309667), dispatched 2026-11-28 00:31 UTC on the same commit, after the founder saved the reviewer rule again. This time the job waited in the `production` environment. The founder rejected it at 00:36 UTC (it was only a test of the hold), so nothing ran and GitHub marks it `failure`. It is the first run here that waited for him.
+
+From protection-deploy 10 on, every entry says whether the run waited for his approval, and every one did. Every protection-deploy run since the release rules came in (runs 5 to 13) now appears in this journal by number.
+
+---
+
 ## 2026-12-04 · Batch 18 on platform (RESTAURATION-TRACE-4 + canon 3.33.0) — MERGED; protection service DEPLOYED; ops console PUBLISHED
 
 **Founder.** « Go for batch 18 » (2026-12-03 23:12 UTC): push, open the pull requests and release in the report's order. Each deploy waited for his approval in the `production` environment.
