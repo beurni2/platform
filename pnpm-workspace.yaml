@@ -21,7 +21,17 @@ onlyBuiltDependencies:
 # (new faso-premium palette; `money`/`spacing`/`sharedColour.sand` gone), a
 # console-wide restyle that is its own WO — flagged, not silently dragged in.
 # ui-tokens depends on no @platform package, so this split is transitively clean.
+# CANON 3.34.0 (batch 20, founder's batch 19 card « What runs on the servers »)
+# — contracts, kernel-types and i18n move to canon 3.34.0 (sha 8e5b0fe), whose
+# packages declare zod ^4.6.7: the zod with a published warning (4.4.3) leaves
+# the Protection Fund service. ui-tokens stays at 67bda02 for the reason above.
+# CANON 3.35.0 (batch 20, founder's card 2026-12-06 « Yes, all of them ») — the 3.34.0
+# pins move to canon 3.35.0 (sha 508bb5a): the rule book carries his batch 20
+# rulings, the shared catalog the new delivery-fee words, and the shared shapes
+# the supplier number's form (letters without accents, digits, dashes).
+# Then sha 806efdf: the same 3.35.0 with Séra's four new desk doors recorded
+# (test data only, no version change).
 overrides:
-  "@platform/contracts": "git+https://github.com/beurni2/platform-contracts.git#803a35df6da462794162bacf8689bd5ff567d71f&path:packages/contracts"
-  "@platform/kernel-types": "git+https://github.com/beurni2/platform-contracts.git#803a35df6da462794162bacf8689bd5ff567d71f&path:packages/kernel-types"
+  "@platform/contracts": "git+https://github.com/beurni2/platform-contracts.git#806efdf75d915f7409dd717fd8b4e621685e7a98&path:packages/contracts"
+  "@platform/kernel-types": "git+https://github.com/beurni2/platform-contracts.git#806efdf75d915f7409dd717fd8b4e621685e7a98&path:packages/kernel-types"
   "@platform/ui-tokens": "git+https://github.com/beurni2/platform-contracts.git#67bda02646019cb4ab28a16fadf388b522da2799&path:packages/ui-tokens"

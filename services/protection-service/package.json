@@ -15,7 +15,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@platform/contracts": "git+https://github.com/beurni2/platform-contracts.git#803a35df6da462794162bacf8689bd5ff567d71f&path:packages/contracts"
+    "@platform/contracts": "git+https://github.com/beurni2/platform-contracts.git#806efdf75d915f7409dd717fd8b4e621685e7a98&path:packages/contracts"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20250705.0",

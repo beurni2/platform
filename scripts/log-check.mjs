@@ -7,7 +7,11 @@
  * recent lines of each service and says, per service, how many lines it read
  * and whether anything shaped like a phone number, an e-mail, a map point, a
  * code, a secret, a name, an address or an amount sat in them, and where (by
- * key path only).
+ * key path only). A request address (any url or path value, and any value that
+ * is wholly a URL or a path, Cloudflare's own request fields included) may
+ * hold only fixed route words and template parts: a map tile is a map point;
+ * a list's key, a shop's name, any other part and any query count as « code,
+ * secret, nom ou adresse ». A six-digit run written as text counts there too.
  *
  * THE RUN PAGE IS PUBLIC (the repository is). So it never prints a value, an
  * id, a log line or a response body: only counts, key paths whose every
@@ -20,7 +24,9 @@
  * every value anywhere in `result` is read, and JSON kept as text (whole,
  * after a few words, or encoded twice) is read as a tree — and a wrong guess
  * can only show as « NON LU », never as a pass: a service is OK only when at
- * least one of ITS lines was read and nothing was found. One of its lines is
+ * least one of ITS lines was read and nothing was found, and the answer was
+ * not as full as the check asks for (a full page may stop short of the
+ * window, so it reads « NON LU en entier »). One of its lines is
  * an event whose `$metadata.service` names it AND that holds the frame every
  * house logger writes (one object with both a `correlation_id` and a `msg`
  * key): an event holding nothing the service wrote is no line read. The
@@ -41,7 +47,8 @@ const API = 'https://api.cloudflare.com/client/v4';
 const SERVICES = ['custody-service', 'logistics-service', 'storefront-service', 'offer-service', 'media-service', 'protection-service'];
 const HEURES = 72;
 const HEURES_MAX = 168;
-// The real cap is 100 or 2000 (not known); 100 is valid under both.
+// The real cap is 100 or 2000 (not known); 100 is valid under both. An
+// answer holding this many events may stop short of the window: never OK.
 const PAGE = 100;
 const DELAI_MS = 30_000;
 const NOM_WORKER = /^[a-z][a-z0-9-]{0,62}$/;
@@ -74,6 +81,23 @@ const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}
 const POINT = /(?<![0-9.])[-+]?[0-9]{1,3}\.[0-9]{2,}(?:[  ]*[,;][  ]*|[  ]+)[-+]?[0-9]{1,3}\.[0-9]{2,}(?![0-9])/;
 const MONTANT = /(?<![0-9A-Za-z])[0-9]+(?:[   .][0-9]{3})*[   ]?(?:F[  ]?CFA|FCFA|XOF|CFA|F)(?![A-Za-z0-9])/;
 const DEVISE = /(?<![A-Za-z])(?:F[  ]?CFA|XOF)(?![A-Za-z])/i;
+// A drop code or any other six-digit code written as text. Masked first, so
+// an id, a date, a time or a tile's coordinates never read as one.
+const CODE = /(?<![0-9A-Za-z])[0-9]{6}(?![0-9A-Za-z])/;
+
+// Request addresses. Every route of the six services is written with words
+// of this shape and template parts; anything else in an address is a value.
+const TUILE = /\/tiles\/[0-9]+\/[0-9]+\/[0-9]+/;
+const TUILES = new RegExp(TUILE.source, 'g');
+// A list's key or a shop's name, wherever it sits.
+const LISTE = /\/(?:listes|s)\/(?!:)[^\s/?#"']+/;
+const ADRESSE_ENTIERE = /^(?:https?:\/\/\S+|\/\S*)$/i;
+const MOT_DE_ROUTE = /^[a-z]+(?:-[a-z]+)*$/;
+const GABARIT = /^(?::[A-Za-z][A-Za-z0-9_]*|\*)$/;
+const PARTIE_DE_TUILE = /^[0-9]+(?:\.[a-z]+)?$/;
+// The part right after these is a list's key or a shop's name, whatever it reads like.
+const AVANT_UNE_VALEUR = new Set(['listes', 's']);
+const MOTS_ADRESSE = new Set(['url', 'path', 'pathname']);
 
 // Key names, matched as whole words of the key (camelCase, snake_case and
 // kebab-case split), so « pin » in « shipping » or « nom » in « economics »
@@ -135,14 +159,41 @@ function mots(cle) {
     .filter((m) => m !== '');
 }
 
+/** What an address holds: its scheme and host dropped, a query is a value, and every path part must be a route word or a template part. */
+function genresDeLAdresse(adresse) {
+  const genres = new Set();
+  const sansHote = adresse.trim().replace(/^https?:\/\/[^/?#]*/i, '');
+  const avantDiese = sansHote.split('#')[0];
+  const q = avantDiese.indexOf('?');
+  if (q >= 0 && q < avantDiese.length - 1) genres.add('cle');
+  const parties = (q < 0 ? avantDiese : avantDiese.slice(0, q)).split('/').filter((p) => p !== '');
+  for (let i = 0; i < parties.length; i += 1) {
+    const partie = parties[i];
+    const tuile = parties.slice(i + 1, i + 4);
+    if (partie === 'tiles' && tuile.length === 3 && tuile.every((t) => PARTIE_DE_TUILE.test(t))) {
+      genres.add('carte');
+      i += 3;
+      continue;
+    }
+    if (GABARIT.test(partie)) continue;
+    if ((i > 0 && AVANT_UNE_VALEUR.has(parties[i - 1])) || !MOT_DE_ROUTE.test(partie)) genres.add('cle');
+  }
+  return genres;
+}
+
 function genresDuTexte(texte) {
   const genres = new Set();
-  const masque = texte.replace(UUID, '#').replace(HEX_LONG, '#').replace(DATE_ISO, '#').replace(HEURE_ISO, '#');
+  const masque = texte.replace(UUID, '#').replace(HEX_LONG, '#').replace(DATE_ISO, '#').replace(HEURE_ISO, '#').replace(TUILES, '#');
   if (TELEPHONE.test(masque)) genres.add('telephone');
   // On the text as it came: a masked id inside an address must not hide it.
   if (EMAIL.test(texte)) genres.add('email');
   if (POINT.test(masque)) genres.add('carte');
   if (MONTANT.test(masque) || DEVISE.test(masque)) genres.add('montant');
+  if (CODE.test(masque)) genres.add('cle');
+  // A tile, a list's key or a shop's name inside words; a value that is wholly an address is read as one.
+  if (TUILE.test(texte)) genres.add('carte');
+  if (LISTE.test(texte)) genres.add('cle');
+  if (ADRESSE_ENTIERE.test(texte.trim())) for (const g of genresDeLAdresse(texte)) genres.add(g);
   return genres;
 }
 
@@ -186,7 +237,7 @@ const CLES_AFFICHABLES = new Set([
   'events', '$metadata', '$workers', 'source', 'message', 'champs',
   // Every key word the scan itself knows.
   ...Object.values(MOTS).flat(), ...Object.values(COMPOSES).flat(), 'code', 'name', 'nom', ...CODE_TECHNIQUE, ...NOM_TECHNIQUE,
-  ...MOTS_PROTECTION, 'evidenceBundleId', SEULE_PROTECTION,
+  ...MOTS_PROTECTION, 'evidenceBundleId', SEULE_PROTECTION, ...MOTS_ADRESSE,
 ]);
 
 /** A key segment is printed only when it is on the fixed list (and a plain name), never when it could be an id or a value. */
@@ -235,19 +286,20 @@ export function scanne(result, service) {
   };
   // An explicit stack: no depth of nesting can escape the scan or overflow it.
   // Each value knows the nearest event around it, so the frame is credited to that event only.
-  const pile = [{ valeur: result, chemin: '', genres: new Set(), evenement: null, relu: 0 }];
+  const pile = [{ valeur: result, chemin: '', genres: new Set(), evenement: null, relu: 0, adresse: false }];
   while (pile.length > 0) {
-    const { valeur, chemin, genres, evenement, relu } = pile.pop();
+    const { valeur, chemin, genres, evenement, relu, adresse } = pile.pop();
     if (typeof valeur === 'string') {
       const texte = valeur.trim();
       const trouve = jsonDuTexte(texte);
       if (trouve !== undefined && (typeof trouve.lu !== 'string' || relu < RELECTURES)) {
         // Read as the tree (or the text) it holds, under the same path; the words before it are read as text.
         noter(trouve.depart > 0 ? new Set([...genres, ...genresDuTexte(texte.slice(0, trouve.depart))]) : genres, chemin);
-        pile.push({ valeur: trouve.lu, chemin, genres: new Set(), evenement, relu: typeof trouve.lu === 'string' ? relu + 1 : 0 });
+        pile.push({ valeur: trouve.lu, chemin, genres: new Set(), evenement, relu: typeof trouve.lu === 'string' ? relu + 1 : 0, adresse: false });
         continue;
       }
-      noter(new Set([...genres, ...genresDuTexte(valeur)]), chemin);
+      // Under a url or path key, even an address with no leading « / » is read as one.
+      noter(new Set([...genres, ...genresDuTexte(valeur), ...(adresse ? genresDeLAdresse(valeur) : [])]), chemin);
       continue;
     }
     if (typeof valeur === 'number') {
@@ -256,7 +308,7 @@ export function scanne(result, service) {
     }
     if (Array.isArray(valeur)) {
       noter(estUnPoint(valeur) ? new Set([...genres, 'carte']) : genres, chemin);
-      for (const element of valeur) pile.push({ valeur: element, chemin: `${chemin}[]`, genres: new Set(), evenement, relu: 0 });
+      for (const element of valeur) pile.push({ valeur: element, chemin: `${chemin}[]`, genres: new Set(), evenement, relu: 0, adresse: false });
       continue;
     }
     if (valeur !== null && typeof valeur === 'object') {
@@ -270,7 +322,8 @@ export function scanne(result, service) {
       if (ici !== null && Object.hasOwn(valeur, 'correlation_id') && Object.hasOwn(valeur, 'msg')) ici.cadre = true;
       for (const [cle, enfant] of Object.entries(valeur)) {
         const seg = segment(cle);
-        pile.push({ valeur: enfant, chemin: chemin === '' ? seg : `${chemin}.${seg}`, genres: genresDeLaCle(cle, service), evenement: ici, relu: 0 });
+        const adresse = mots(cle).some((w) => MOTS_ADRESSE.has(w));
+        pile.push({ valeur: enfant, chemin: chemin === '' ? seg : `${chemin}.${seg}`, genres: genresDeLaCle(cle, service), evenement: ici, relu: 0, adresse });
       }
       continue;
     }
@@ -283,7 +336,7 @@ export function scanne(result, service) {
     if (sienne) lignes += 1;
     else autres += 1;
   }
-  return { lignes, autres, trouvailles };
+  return { lignes, autres, evenements: evenements.length, trouvailles };
 }
 
 // ─── The run ───────────────────────────────────────────────────────────────
@@ -359,7 +412,7 @@ function chemins(trouve) {
   return montres.join(' · ');
 }
 
-/** One service's block, and its verdict: OK only when its own lines were read and nothing was found. */
+/** One service's block, and its verdict: OK only when its own lines were read, nothing was found, and the answer was not full. */
 function bloc(service, heures, scan) {
   const tete = `${service} — ${scan.lignes} ${pluriel(scan.lignes, 'ligne lue', 'lignes lues')} (${heures} h)`;
   const autres = scan.autres > 0
@@ -377,6 +430,10 @@ function bloc(service, heures, scan) {
   if (scan.lignes === 0) {
     const pourquoi = `  → NON LU : aucune ligne lue (rien dans la fenêtre de ${heures} h, ou la réponse n'a pas la forme attendue)`;
     return { sortie: [...sortie, pourquoi], verdict: 'nonLu' };
+  }
+  if (scan.evenements >= PAGE) {
+    const entier = `  → NON LU en entier : la vérification lit ${PAGE} lignes au plus, et la fenêtre de ${heures} h en a peut-être d'autres — relancer avec moins d'heures`;
+    return { sortie: [...sortie, entier], verdict: 'nonLu' };
   }
   return { sortie: [...sortie, '  → OK'], verdict: 'ok' };
 }

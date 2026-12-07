@@ -226,6 +226,19 @@ async function restauration(request: Request, env: Env, vu: Vu): Promise<Respons
   }
 }
 
+/**
+ * Every answer of this service but the liveness probe (GET /health) is
+ * private — the book, a refusal, the preflight, the restore door — so no
+ * cache, a browser's, a proxy's or the phone's own, may keep it. Stamped
+ * here, once, so a door added later cannot forget it.
+ */
+function nePasGarder(res: Response, request: Request): Response {
+  if (request.method === 'GET' && new URL(request.url).pathname === '/health') return res;
+  const garde = new Response(res.body, res);
+  garde.headers.set('Cache-Control', 'private, no-store');
+  return garde;
+}
+
 async function handle(request: Request, env: Env, vu: Vu): Promise<Response> {
   const url = new URL(request.url);
 
@@ -260,7 +273,7 @@ export default {
     const started = Date.now();
     const vu: Vu = {};
     try {
-      const response = await handle(request, env, vu);
+      const response = nePasGarder(await handle(request, env, vu), request);
       logRequest(request, started, { status: response.status }, vu);
       return response;
     } catch (error) {

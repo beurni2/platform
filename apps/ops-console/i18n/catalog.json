@@ -690,6 +690,12 @@
     "screenClass": "status"
   },
   {
+    "key": "fonds.relire",
+    "fr": "Réessayer",
+    "register": "neutral",
+    "screenClass": "label"
+  },
+  {
     "key": "fonds.error_form_incomplete",
     "fr": "Il manque une information — vérifier chaque champ.",
     "register": "neutral",

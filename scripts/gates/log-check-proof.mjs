@@ -17,10 +17,14 @@ import { pathToFileURL } from 'node:url';
  *     encoded twice); ids, ISO dates and times, timestamps and technical key
  *     names are not hits; only a key name on the script's fixed list is ever
  *     printed; an event is a line only when the house frame (`correlation_id`
- *     and `msg`) sits within it; the protection service's stricter words;
+ *     and `msg`) sits within it; the protection service's stricter words; a
+ *     request address holding a map tile, a list's key, a shop's name, any
+ *     other value or a query is found, while route words and templates stay
+ *     clean; a six-digit code written as text is found;
  *   · the real script, run as a child process with `fetch` stood in. Its whole
- *     stdout and stderr are kept: the verdicts and the exit code are checked,
- *     and no planted value, id, key or answer body may appear in either.
+ *     stdout and stderr are kept: the verdicts and the exit code are checked
+ *     (a page as full as the check asks for is never OK), and no planted
+ *     value, id, key or answer body may appear in either.
  *
  * Bounds of the stand-in (it is written into a temporary folder and loaded
  * with `node --import` into the child only): it answers with Cloudflare's
@@ -393,6 +397,99 @@ expectScan('timestamps, ids, versions and technical key names are not hits', {
   }],
 }, 'custody-service', { lignes: 1, ...RIEN });
 
+// ─── Request addresses, and a code written as text ────────────────────────
+// A request address (any url/path value, and any value that is wholly a URL or
+// a path, Cloudflare's own request fields included) may hold only fixed route
+// words and template parts. A map tile is a map point; a list's key, a shop's
+// name, any other part and any query are « code, secret, nom ou adresse ».
+const TUILE = 'https://boutique.example/tiles/17/119021/120880.png';
+const LISTE = '/listes/mariage-awa';
+const BOUTIQUE = 'https://boutique.example/s/aminata-pagnes';
+const CODE_TEXTE = 'code 482913 refusé';
+const dansLigne = (service, champs, autour = {}) => ({ events: [{ $metadata: { service, message: 'request' }, ...autour, champs: ligneAvec(service, champs) }] });
+
+expectScan('a map tile address under url is a map point, and only that: its six-digit parts are no code', dansLigne('storefront-service', { url: TUILE }), 'storefront-service', {
+  lignes: 1,
+  carte: { [`${P}.url`]: 1 },
+});
+expectScan('a map tile path under path is a map point', dansLigne('storefront-service', { path: '/tiles/17/119021/120880' }), 'storefront-service', {
+  lignes: 1,
+  carte: { [`${P}.path`]: 1 },
+});
+expectScan('a map tile in Cloudflare’s own request fields, beside the line, is a map point', dansLigne('storefront-service', {}, { $workers: { event: { request: { url: TUILE, method: 'GET' } } } }), 'storefront-service', {
+  lignes: 1,
+  carte: { [`events[].$workers.event.${H}.url`]: 1 },
+});
+expectScan('a map tile inside words is a map point', dansLigne('storefront-service', { message: 'GET /tiles/17/119021/120880.png' }), 'storefront-service', {
+  lignes: 1,
+  carte: { [`${P}.message`]: 1 },
+});
+expectScan('a list’s key in a path is found, even when it reads like a word', dansLigne('storefront-service', { path: LISTE }), 'storefront-service', {
+  lignes: 1,
+  cle: { [`${P}.path`]: 1 },
+});
+expectScan('a list’s key inside words is found', dansLigne('storefront-service', { message: `POST ${LISTE}/cadeaux` }), 'storefront-service', {
+  lignes: 1,
+  cle: { [`${P}.message`]: 1 },
+});
+expectScan('a shop’s name inside words is found', dansLigne('storefront-service', { message: 'GET /s/aminata-pagnes' }), 'storefront-service', {
+  lignes: 1,
+  cle: { [`${P}.message`]: 1 },
+});
+expectScan('a shop’s whole address inside words is found', dansLigne('storefront-service', { message: `fetch ${BOUTIQUE} failed` }), 'storefront-service', {
+  lignes: 1,
+  cle: { [`${P}.message`]: 1 },
+});
+expectScan('a shop’s name in an address is found, even when it reads like a word', dansLigne('storefront-service', { url: BOUTIQUE }), 'storefront-service', {
+  lignes: 1,
+  cle: { [`${P}.url`]: 1 },
+});
+expectScan('an address part that is no fixed route word (an id) is found', dansLigne('storefront-service', { pathname: `/checkout/order/${ORDER}/suivi` }), 'storefront-service', {
+  lignes: 1,
+  cle: { [`${P}.pathname`]: 1 },
+});
+expectScan('under a url or path key, an address with no leading « / » is still read as one', dansLigne('storefront-service', { path: `checkout/order/${ORDER}/suivi` }), 'storefront-service', {
+  lignes: 1,
+  cle: { [`${P}.path`]: 1 },
+});
+expectScan('a query left on an address is found', dansLigne('custody-service', { url: 'https://garde.example/ledger?orderId=test-ref-0005' }), 'custody-service', {
+  lignes: 1,
+  cle: { [`${P}.url`]: 1 },
+});
+expectScan('a value that is wholly an address is read as one under any key', dansLigne('storefront-service', { renvoi: '/checkout/quote/quote-test-0001/reserve' }), 'storefront-service', {
+  lignes: 1,
+  cle: { [`${P}.${H}`]: 1 },
+});
+expectScan('fixed route words and template parts stay clean, wherever the address sits', dansLigne('storefront-service', {
+  url: 'https://boutique.example/rider/moi',
+  path: '/health',
+  pathname: '/checkout/quote/:quoteId/reserve',
+  route: '/media/*',
+  modele: '/storefronts/:storefrontId/voice/remove',
+  tuiles: '/tiles/:z/:x/:y',
+  liste: '/listes/:liste/fermer',
+  vitrine: '/s/:slug',
+  racine: '/',
+  site: 'https://boutique.example/',
+}, { $workers: { event: { request: { url: 'https://boutique.example/supply-projections/diagnostic', method: 'GET' } } } }), 'storefront-service', { lignes: 1, ...RIEN });
+
+expectScan('a six-digit code written as text under a key the scan does not name is found', dansLigne('custody-service', { error: CODE_TEXTE }), 'custody-service', {
+  lignes: 1,
+  cle: { [`${P}.error`]: 1 },
+});
+expectScan('a six-digit code alone, under an unlisted key, is found', dansLigne('custody-service', { detail: '482913' }), 'custody-service', {
+  lignes: 1,
+  cle: { [`${P}.${H}`]: 1 },
+});
+expectScan('six digits as a number, inside a word, a longer run, a time or an id are no code', dansLigne('custody-service', {
+  taille: 482913,
+  court: 'a123456',
+  sept: '4829130',
+  instant: '1764310353123',
+  heure: '08:00:00.123456',
+  orderId: ORDER,
+}), 'custody-service', { lignes: 1, ...RIEN });
+
 // ─── The script, run whole, with fetch stood in ───────────────────────────
 const work = mkdtempSync(join(tmpdir(), 'log-check-'));
 const STAND_IN = join(work, 'cloudflare-stand-in.mjs');
@@ -431,6 +528,7 @@ const NEVER = [
   TOKEN, ACCOUNT, TS, UUID_DIGITS, UUID_ZERO, ORDER, QUOTE, GROUP, 'test-chaine-0001',
   ...Object.values(PLANTE).flatMap((v) => (Array.isArray(v) ? v.map(String) : [String(v)])),
   '70 99 88 77', 'test-pas-du-json', 'test-marqueur-messages-77', 'test: fourth', 'test-deploy-token', 'test-chaine-0002',
+  TUILE, '/tiles/17/119021/120880', '119021', LISTE, 'mariage-awa', BOUTIQUE, 'aminata-pagnes', CODE_TEXTE, '482913',
 ];
 
 let runs = 0;
@@ -710,6 +808,81 @@ const DEFAUT = ['custody-service', 'logistics-service', 'storefront-service', 'o
     scenario: { 'media-service': refus(404, [{ code: 10007, message: `test: account ${ACCOUNT} not found` }]) },
   });
   expectRun(name, r, { exit: 1, stdoutHas: ['media-service — NON LU : Cloudflare a répondu une erreur. (HTTP 404 · code 10007 « [message non affiché] »)'] });
+}
+
+// A page as full as the check asks for may stop short of the window: never OK.
+const pleine = (n, ligne = REAL['media-service'][0]) => Array.from({ length: n }, (_, i) => [enTexte, aCote, aPlat][i % 3](ligne));
+const ENTIER = (h = 72) => `  → NON LU en entier : la vérification lit 100 lignes au plus, et la fenêtre de ${h} h en a peut-être d'autres — relancer avec moins d'heures`;
+{
+  const name = 'a map tile, a list’s key and a code in the lines → À REGARDER, each under its kind, and none of them printed';
+  const r = await run(name, {
+    env: { LOG_CHECK_SERVICES: 'storefront-service' },
+    scenario: {
+      'storefront-service': lu({
+        events: [
+          ...melange(REAL['storefront-service']),
+          { $metadata: { service: 'storefront-service', message: 'request' }, champs: ligneAvec('storefront-service', { url: TUILE, path: LISTE, error: CODE_TEXTE }) },
+          { $metadata: { service: 'storefront-service', message: 'request' }, $workers: { event: { request: { url: BOUTIQUE } } }, champs: ligneAvec('storefront-service', {}) },
+        ],
+      }),
+    },
+  });
+  expectRun(name, r, {
+    exit: 1,
+    stdout: [
+      HEAD(1),
+      `storefront-service — ${lignes(6)} (72 h)`,
+      '  téléphone : 0',
+      '  e-mail : 0',
+      `  point sur la carte : 1  [${P}.url ×1]`,
+      `  code, secret, nom ou adresse : 3  [events[].$workers.event.${H}.url ×1 · ${P}.error ×1 · ${P}.path ×1]`,
+      '  montant : 0',
+      '  → À REGARDER',
+      bilan(1, 0, 1, 0),
+      FIN,
+      '',
+    ].join('\n'),
+    requests: 1,
+  });
+}
+{
+  const name = 'a full page of clean lines → NON LU en entier, never OK, exit 1';
+  const r = await run(name, { env: { LOG_CHECK_SERVICES: 'media-service' }, scenario: { 'media-service': lu({ events: pleine(100) }) } });
+  expectRun(name, r, {
+    exit: 1,
+    stdout: [HEAD(1), ...blocPropre('media-service', 100).slice(0, -1), ENTIER(), bilan(1, 0, 0, 1), FIN, ''].join('\n'),
+    requests: 1,
+  });
+}
+{
+  const name = 'one line short of a full page, clean → OK';
+  const r = await run(name, { env: { LOG_CHECK_SERVICES: 'media-service' }, scenario: { 'media-service': lu({ events: pleine(99) }) } });
+  expectRun(name, r, { exit: 0, stdout: [HEAD(1), ...blocPropre('media-service', 99), bilan(1, 1, 0, 0), FIN, ''].join('\n'), requests: 1 });
+}
+{
+  const name = 'a full page counts every event in the answer, not only this service’s lines, and names the window asked for';
+  const r = await run(name, {
+    env: { LOG_CHECK_SERVICES: 'media-service', LOG_CHECK_HOURS: '24' },
+    scenario: { 'media-service': lu({ events: [...pleine(99), { $metadata: { service: 'media-service', message: 'request' } }] }) },
+  });
+  expectRun(name, r, {
+    exit: 1,
+    stdout: [HEAD(1, 24), ...blocPropre('media-service', 99, 24).slice(0, -1), ENTIER(24), bilan(1, 0, 0, 1), FIN, ''].join('\n'),
+    requests: 1,
+  });
+}
+{
+  const name = 'a full page with a hit stays À REGARDER';
+  const r = await run(name, {
+    env: { LOG_CHECK_SERVICES: 'media-service' },
+    scenario: { 'media-service': lu({ events: [...pleine(99), aCote(ligneAvec('media-service', { url: TUILE }))] }) },
+  });
+  expectRun(name, r, {
+    exit: 1,
+    stdoutHas: [`media-service — ${lignes(100)} (72 h)`, `  point sur la carte : 1  [events[].champs.url ×1]`, '  → À REGARDER', bilan(1, 0, 1, 0)],
+    stdoutLacks: ['NON LU en entier', '→ OK'],
+    requests: 1,
+  });
 }
 
 for (const [label, env, sentence] of [

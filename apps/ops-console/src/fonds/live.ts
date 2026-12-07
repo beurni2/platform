@@ -84,7 +84,6 @@ function note(host: HTMLElement, key: string, isError: boolean): void {
 
 /** Service refusal codes → catalog keys; unknown codes render the generic line. */
 const ERROR_KEY: Record<string, string> = {
-  unauthorized: 'fonds.error_unauthorized',
   duplicate: 'fonds.error_duplicate',
   not_forward: 'fonds.error_not_forward',
   settlement_ref_required: 'fonds.error_settlement_ref',
@@ -137,6 +136,13 @@ async function renderBook(host: HTMLElement, port: FondsPort, base: string): Pro
     } else {
       host.replaceChildren();
       note(host, 'fonds.error_unreachable', true);
+      // The way out: the same book read again, with the key already given.
+      const again = document.createElement('button');
+      again.type = 'button';
+      again.className = 'fd-btn';
+      again.textContent = t('fonds.relire');
+      again.addEventListener('click', () => void renderBook(host, port, base));
+      host.append(again);
     }
     return;
   }
@@ -173,10 +179,14 @@ function drawBook(host: HTMLElement, port: FondsPort, base: string, data: FondsD
             closedBefore: page.closedBefore,
           }),
         (err: unknown) => {
+          if (err instanceof Error && err.message === 'unauthorized') {
+            sessionKey = null; // the door again — this port holds the refused key, so nothing here may send it twice
+            renderKeyDoor(host, base);
+            note(host, 'fonds.error_unauthorized', true);
+            return;
+          }
           older.disabled = false; // a failed page leaves the button to try again
-          const unauthorized = err instanceof Error && err.message === 'unauthorized';
-          if (unauthorized) sessionKey = null;
-          note(feedback, unauthorized ? 'fonds.error_unauthorized' : 'fonds.error_unreachable', true);
+          note(feedback, 'fonds.error_unreachable', true);
         },
       );
     });
@@ -191,7 +201,12 @@ function drawBook(host: HTMLElement, port: FondsPort, base: string, data: FondsD
       refresh();
       return;
     }
-    if (outcome.error === 'unauthorized') sessionKey = null;
+    if (outcome.error === 'unauthorized') {
+      sessionKey = null; // the door again — this port holds the refused key, so nothing here may send it twice
+      renderKeyDoor(host, base);
+      note(host, 'fonds.error_unauthorized', true);
+      return;
+    }
     note(feedback, ERROR_KEY[outcome.error ?? ''] ?? 'fonds.error_unreachable', true);
   };
 
