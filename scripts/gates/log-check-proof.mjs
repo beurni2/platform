@@ -432,6 +432,14 @@ expectScan('a list’s key inside words is found', dansLigne('storefront-service
   lignes: 1,
   cle: { [`${P}.message`]: 1 },
 });
+expectScan('a shop’s name inside words is found', dansLigne('storefront-service', { message: 'GET /s/aminata-pagnes' }), 'storefront-service', {
+  lignes: 1,
+  cle: { [`${P}.message`]: 1 },
+});
+expectScan('a shop’s whole address inside words is found', dansLigne('storefront-service', { message: `fetch ${BOUTIQUE} failed` }), 'storefront-service', {
+  lignes: 1,
+  cle: { [`${P}.message`]: 1 },
+});
 expectScan('a shop’s name in an address is found, even when it reads like a word', dansLigne('storefront-service', { url: BOUTIQUE }), 'storefront-service', {
   lignes: 1,
   cle: { [`${P}.url`]: 1 },

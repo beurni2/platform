@@ -89,7 +89,8 @@ const CODE = /(?<![0-9A-Za-z])[0-9]{6}(?![0-9A-Za-z])/;
 // of this shape and template parts; anything else in an address is a value.
 const TUILE = /\/tiles\/[0-9]+\/[0-9]+\/[0-9]+/;
 const TUILES = new RegExp(TUILE.source, 'g');
-const LISTE = /\/listes\/(?!:)[^\s/?#"']+/;
+// A list's key or a shop's name, wherever it sits.
+const LISTE = /\/(?:listes|s)\/(?!:)[^\s/?#"']+/;
 const ADRESSE_ENTIERE = /^(?:https?:\/\/\S+|\/\S*)$/i;
 const MOT_DE_ROUTE = /^[a-z]+(?:-[a-z]+)*$/;
 const GABARIT = /^(?::[A-Za-z][A-Za-z0-9_]*|\*)$/;
@@ -189,7 +190,7 @@ function genresDuTexte(texte) {
   if (POINT.test(masque)) genres.add('carte');
   if (MONTANT.test(masque) || DEVISE.test(masque)) genres.add('montant');
   if (CODE.test(masque)) genres.add('cle');
-  // A tile or a list's key inside words; a value that is wholly an address is read as one.
+  // A tile, a list's key or a shop's name inside words; a value that is wholly an address is read as one.
   if (TUILE.test(texte)) genres.add('carte');
   if (LISTE.test(texte)) genres.add('cle');
   if (ADRESSE_ENTIERE.test(texte.trim())) for (const g of genresDeLAdresse(texte)) genres.add(g);
