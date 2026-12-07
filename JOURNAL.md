@@ -5,6 +5,34 @@ decision, every safest-default applied on an open ⏳, every founder override.
 
 ---
 
+## 2026-12-07 · Batch 20 on platform — canon 3.35.0, the shared library and retired-name checks, the live check three times a day, the log check reads addresses and full pages, the fund desk retries and reopens its key door, the fund service's answers say « do not keep » · coordinator + lane O10 · on the branch, NOT merged, NOT deployed
+
+**Founder.** « You can start working on the next batch » (2026-12-06 17:07 UTC): build only; nothing merges or deploys before his word on the batch report. His batch 19 choices card (« Yes, all of them », 2026-12-03 18:39 UTC) gave the library check and the live check three times a day; his batch 20 choices card (« Yes, all of them », 2026-12-06 17:58 UTC) gave canon 3.35.0; his card « Yes, « Réessayer » » (2026-12-06 22:03 UTC) gave the fund desk's button word.
+
+**What changed.**
+- *Canon.* contracts, kernel-types and i18n move to canon 3.34.0, then 3.35.0 (`806efdf`: the same version with four Séra desk doors recorded in the shared test answers). ui-tokens keeps its older pin. Canon 3.34.0 declares zod ^4.6.7, so the zod release with a published warning leaves the fund service and the lock. The twelve docs are copied and drift-checked.
+- *Shared checks.* The retired-names gate is canon's file byte for byte and reads whole file text, so the two words are refused across a line break, an escape, a tag or a joined string; each new form has a negative fixture run alone. The library check asks the registry live and fails on any published warning for a library under the root, a service or a shared package; no report back is a red (exit 2), never « nothing found ».
+- *Live check.* The ops console deploy writes `release.json` (commit and canon) beside the page, and the watch reads it. The board runs at 05:00, 11:00 and 17:00 UTC and the watch half an hour after each; its first step prints how long ago each last passed on main. The deploy gate holds both schedules and the age step, each with a negative fixture. The watch-age proof's stand-in key has the test- shape every secret scan here recognises.
+- *The log check.* A request address (any url or path value, any value that is wholly a URL or a path, Cloudflare's own request fields included) may hold only fixed route words and template parts. A map tile counts as « point sur la carte »; a list's key, a shop's name (in an address or inside words), any other part and any query count as « code, secret, nom ou adresse ». A six-digit run written as text counts there too, after ids, dates, times and tile coordinates are masked. An answer holding as many events as the check asks for reads « NON LU en entier : la vérification lit 100 lignes au plus, et la fenêtre de N h en a peut-être d'autres — relancer avec moins d'heures » and exits 1. The workflow's header says so. No new kind, and no other run-page line changed.
+- *The fund desk.* When the book cannot be read, « Réessayer » (`fonds.relire`, neutral) reads it again with the key already given. When the service refuses the key on an act or on « Voir les réclamations plus anciennes », the key door comes back with « Clé refusée — entrer la bonne clé pour ouvrir le registre. », and the refused key is forgotten: leaving for another desk and coming back opens on the door and sends nothing.
+- *The fund service.* Every answer but GET /health carries `Cache-Control: private, no-store`, stamped once at the Worker's entry: the book, every refusal, the preflight, the restore door, any other method on /health.
+
+**What did not change.** No money rule, claim rule, shape, binding, secret or setting. No dependency added (zod moved to the version the canon names).
+
+**Evidence.**
+- Lane: every new case red first, then green; 20 mutations, each anchor matched once, each red, each file restored and checked with `cmp`.
+- Log-check proof: every case OK, the shop name inside words included.
+- Fund service on its real Worker under Miniflare: the « do not keep » walk takes every path on the Worker's route list by GET, HEAD, POST, PUT, PATCH and DELETE, with no key, a wrong key and each real key, plus the preflight (more than 230 answers).
+- Ops console: the fund desk walked against the real protection service, never stubbed; the walk only cuts reads or swaps the key header of GET reads, and every 401 it asserts is the service's own.
+
+**Verifier (ONE pass, fresh context, handled once by the coordinator, not re-inspected).** 0 blocker, 1 major, 2 minor, 1 note; 18 of its 20 mutations turned the proof red. Fixed in this build, each red first and with a mutation (anchor matched once, red, restored, `cmp`): a shop's name written inside words is now found (two proof cases); the « do not keep » walk also tries PATCH and DELETE (a mutation exempting them turns two tests red); after a refused key, the walks leave for another desk and come back and assert the door and that nothing is sent (removing the line that forgets the key turns the matching walk red, for the act and for « see older »). The note (green log-check runs will be rare, because any service that served an id or a query in the window reads À REGARDER) goes to the founder's report.
+
+**Board (coordinator, at `50d250e`).** Frozen install clean; build 2 / 2; 151 gate steps, each as expected. The screen walk gate is green on its re-run (16 / 16): on the first run the browser could not start, because the board had set a temporary folder whose path is too long for it — a machine setting, not the code. Typecheck and tests 6 / 6 tasks: fund service 197 / 197 over 16 files, ops console 87 / 87 over 13 files. drift-check OK at 3.35.0 (12 docs). ALL GATES GREEN.
+
+**Still open.** Paging through Cloudflare's window is not built (nothing local documents it). Whether Cloudflare's own page is smaller than the check's is shown by the first real run. Other open items are held in the private batch record until their fixes deploy.
+
+---
+
 ## 2026-12-06 · Batch 20 — two protection runs of 2026-11-28 added to the record
 
 Two runs of the protection service's release workflow were never written in this journal. Both were dispatched while the `production` environment's reviewer rule was being checked (the batch 6 entry below says « the environment's reviewer setting is being checked »). Neither changed the code that was live: both ran on `513b1a8`, the commit protection-deploy 7 had already put live.
