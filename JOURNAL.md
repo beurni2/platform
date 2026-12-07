@@ -5,6 +5,16 @@ decision, every safest-default applied on an open ⏳, every founder override.
 
 ---
 
+## 2026-12-07 · Batch 20 on platform — MERGED and DEPLOYED
+
+**Founder.** « Go » (2026-12-07 12:00 UTC): release in the report's order, protection then the ops console, each deploy waiting for his approval in the `production` environment.
+
+**Merge.** PR #12 merged as `aa90481` (merge commit) at 12:07 UTC. On main: ci 60 green.
+
+**Deployed from main.** protection-deploy 14 green at 12:31 UTC: « PROVENANCE OK … aa90481 … canon 3.35.0 ». ops-console-deploy 7 green at 12:33 UTC, its release stamp written for `aa90481`. Batch 20 is fully released on platform.
+
+---
+
 ## 2026-12-07 · Batch 20 on platform — canon 3.35.0, the shared library and retired-name checks, the live check three times a day, the log check reads addresses and full pages, the fund desk retries and reopens its key door, the fund service's answers say « do not keep » · coordinator + lane O10 · on the branch, NOT merged, NOT deployed
 
 **Founder.** « You can start working on the next batch » (2026-12-06 17:07 UTC): build only; nothing merges or deploys before his word on the batch report. His batch 19 choices card (« Yes, all of them », 2026-12-03 18:39 UTC) gave the library check and the live check three times a day; his batch 20 choices card (« Yes, all of them », 2026-12-06 17:58 UTC) gave canon 3.35.0; his card « Yes, « Réessayer » » (2026-12-06 22:03 UTC) gave the fund desk's button word.
