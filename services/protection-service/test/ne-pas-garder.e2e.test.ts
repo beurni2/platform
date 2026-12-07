@@ -87,7 +87,7 @@ describe('every answer of the fund book but GET /health says « do not keep »',
     const manquants: string[] = [];
     let lus = 0;
     for (const path of CHEMINS) {
-      for (const method of ['GET', 'HEAD', 'POST', 'PUT']) {
+      for (const method of ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE']) {
         for (const key of [undefined, AUTRE, OPS, OPS_NEXT, CLE]) {
           if (method === 'GET' && path === '/health') continue;
           const r = await entete(path, method, { key });
@@ -121,7 +121,7 @@ describe('every answer of the fund book but GET /health says « do not keep »',
   }, 60_000);
 
   it('any other method on /health is not the liveness probe: its answer says « do not keep »', async () => {
-    for (const method of ['HEAD', 'POST', 'PUT']) {
+    for (const method of ['HEAD', 'POST', 'PUT', 'PATCH', 'DELETE']) {
       expect(await entete('/health', method), method).toEqual({ status: 401, cache: PRIVE });
     }
     expect(await entete('/health', 'POST', { key: OPS }), 'POST with the fund key').toEqual({ status: 404, cache: PRIVE });
