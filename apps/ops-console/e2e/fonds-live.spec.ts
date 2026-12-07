@@ -258,6 +258,27 @@ async function stateOf(request: APIRequestContext, orderId: string): Promise<str
   return (await ledger<LedgerClaims>(request, '/claims')).claims.find((c) => c.claim.orderId === orderId)?.claim.state;
 }
 
+/** Every request the desk sends to the service, by its key, in order. */
+function keysSent(page: Page): string[] {
+  const sent: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().startsWith(SERVICE) && r.method() !== 'OPTIONS') sent.push(r.headers()['authorization'] ?? '');
+  });
+  return sent;
+}
+
+/** The founder opens another desk and comes back: the fund desk opens on the door again, and sends nothing. */
+async function awayAndBackToTheDoor(page: Page, sent: string[]): Promise<void> {
+  const atDoor = sent.length;
+  await page.locator('button.desk-link[data-id="moderation"]').click();
+  await expect(page.locator('.desk-title')).not.toHaveText('Fonds de protection');
+  await page.locator('button.desk-link[data-id="fonds-de-protection"]').click();
+  await expect(page.locator('.desk-title')).toHaveText('Fonds de protection');
+  await expect(page.locator('input[name="cle"]')).toBeVisible();
+  await expect(page.locator('.fd-claim')).toHaveCount(0);
+  expect(sent.slice(atDoor)).toEqual([]);
+}
+
 /** GET reads sent with the stale key are re-keyed to the walk key, except those `keepStale` names; every write goes as sent. */
 async function staleKeyReadsHold(page: Page, keepStale: (url: string) => boolean = () => false): Promise<void> {
   await page.route(`${SERVICE}/**`, (route) => {
@@ -318,6 +339,7 @@ test('an act the service refuses with 401 brings the key door; the right key ope
   page.on('request', (r) => {
     if (r.url().startsWith(SERVICE) && r.method() !== 'GET' && r.method() !== 'OPTIONS') writes.push(r.headers()['authorization'] ?? '');
   });
+  const sent = keysSent(page);
   await staleKeyReadsHold(page);
 
   await page.goto('/#/fonds-de-protection');
@@ -332,6 +354,8 @@ test('an act the service refuses with 401 brings the key door; the right key ope
   await expect(page.locator('.fd-note--error')).toHaveText(REFUSED);
   await expect(page.getByRole('button', { name: 'Passer en examen' })).toHaveCount(0);
   expect(await stateOf(request, 'order-cle-1')).toBe('opened');
+  const refusedAt = sent.length;
+  await awayAndBackToTheDoor(page, sent);
 
   // The right key opens the book, and the next step is reachable.
   await page.locator('input[name="cle"]').fill(WALK_KEY);
@@ -340,6 +364,7 @@ test('an act the service refuses with 401 brings the key door; the right key ope
   await expect(page.locator('li.fd-claim[data-order="order-cle-1"]')).toHaveAttribute('data-state', 'under_review');
   expect(await stateOf(request, 'order-cle-1')).toBe('under_review');
   expect(writes).toEqual([`Bearer ${STALE_KEY}`, `Bearer ${WALK_KEY}`]);
+  expect(sent.slice(refusedAt).filter((k) => k !== `Bearer ${WALK_KEY}`)).toEqual([]);
 
   await expect(page.locator('.desk-title')).toHaveText('Fonds de protection');
   expect(pageErrors).toEqual([]);
@@ -362,6 +387,7 @@ test('« see older » refused with 401 brings the key door; the right key opens 
   page.on('request', (r) => {
     if (r.url().startsWith(SERVICE) && r.method() === 'GET' && r.url().includes('before=')) olderReads.push(r.headers()['authorization'] ?? '');
   });
+  const sent = keysSent(page);
   // The first view's reads hold; the older page goes with the stale key, as sent.
   await staleKeyReadsHold(page, (url) => url.includes('before='));
 
@@ -373,6 +399,8 @@ test('« see older » refused with 401 brings the key door; the right key opens 
   await expect(page.locator('input[name="cle"]')).toBeVisible();
   await expect(page.locator('.fd-note--error')).toHaveText(REFUSED);
   await expect(older).toHaveCount(0);
+  const refusedAt = sent.length;
+  await awayAndBackToTheDoor(page, sent);
 
   const closedRows = page.locator('li.fd-claim[data-state="closed_no_payout"]');
   await page.locator('input[name="cle"]').fill(WALK_KEY);
@@ -381,6 +409,7 @@ test('« see older » refused with 401 brings the key door; the right key opens 
   await older.click();
   await expect(page.locator('li.fd-claim[data-order="order-vieux-00"]')).toBeVisible();
   expect(olderReads).toEqual([`Bearer ${STALE_KEY}`, `Bearer ${WALK_KEY}`]);
+  expect(sent.slice(refusedAt).filter((k) => k !== `Bearer ${WALK_KEY}`)).toEqual([]);
 
   await expect(page.locator('.desk-title')).toHaveText('Fonds de protection');
   expect(pageErrors).toEqual([]);
