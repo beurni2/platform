@@ -45,6 +45,12 @@
  * restore side with the fund key alone. Its line adds `classe` and `action`,
  * and, once the whole body passed, `empreinte` (the object's fingerprint, also
  * in every 2xx answer) — never the book's name.
+ *
+ * THE FRESH-START DOOR (REMISE-A-ZERO-1): `POST /ops/remise-a-zero`, behind
+ * its own key `REMISE_A_ZERO_CLE`, which the remise-a-zero workflow writes
+ * for one run and always deletes. It empties one object, named by its
+ * Cloudflare id, and restarts it. Every path holding `/__remise-a-zero/` is
+ * answered 404 before anything else, for the same reason as above.
  */
 
 import { FondsDO, FONDS_BOOK_NAME } from './fund-do.js';
@@ -58,6 +64,12 @@ import {
   redemarrageConfirme,
   type Vu,
 } from './restauration.js';
+import {
+  CLASSES_REMISE,
+  REMISE_PREFIX,
+  lireDemandeRemise,
+  redemarrageRemiseConfirme,
+} from './remise-a-zero.js';
 
 export { FondsDO };
 
@@ -74,10 +86,13 @@ export interface Env {
   readonly PROTECTION_CONSOLE_ORIGIN?: string;
   /** The restore door's key: a secret written for one workflow run, then deleted. */
   readonly RESTAURATION_CLE?: string;
+  /** The fresh-start door's key: a secret written for one workflow run, then deleted. */
+  readonly REMISE_A_ZERO_CLE?: string;
 }
 
 // Each listed class is a binding of this Env.
 type Restaurables = Pick<Env, (typeof CLASSES_RESTAURATION)[number]>;
+type Effacables = Pick<Env, (typeof CLASSES_REMISE)[number]>;
 
 const BEARER_PREFIX = 'Bearer ';
 
@@ -142,7 +157,7 @@ function withCors(response: Response, request: Request, env: Env): Response {
 
 const CORRELATION_ID_MAX = 64;
 const METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
-const ROUTES: ReadonlySet<string> = new Set(['/health', '/claims', '/fund', '/journal', '/ops/restauration']);
+const ROUTES: ReadonlySet<string> = new Set(['/health', '/claims', '/fund', '/journal', '/ops/restauration', '/ops/remise-a-zero']);
 const ADVANCE = /^\/claims\/([^/]+)\/advance$/;
 // Shop+ mints every order id as `ord-` + its quote id. Any other segment is
 // not an order id this book can name, so the line never repeats it.
@@ -226,6 +241,38 @@ async function restauration(request: Request, env: Env, vu: Vu): Promise<Respons
   }
 }
 
+async function remiseAZero(request: Request, env: Env, vu: Vu): Promise<Response> {
+  // ONE key, no `_NEXT` twin: it lives for one workflow run, like the restore key.
+  if (!(await authorized(request, env.REMISE_A_ZERO_CLE, undefined))) return unauthorized();
+  if (request.method !== 'POST') {
+    return Response.json({ ok: false, raison: 'methode_refusee' }, { status: 405, headers: { Allow: 'POST' } });
+  }
+  const body: unknown = await request.json().catch(() => undefined);
+  const lu = lireDemandeRemise(body, vu);
+  if ('refus' in lu) return Response.json({ ok: false, ...lu.refus }, { status: 400 });
+  const { classe, id, action } = lu.demande;
+  const ns = (env as Effacables)[classe];
+  let objetId: DurableObjectId;
+  try {
+    objetId = ns.idFromString(id);
+  } catch {
+    // An id this book never made: refused before anything is reached.
+    return Response.json({ ok: false, raison: 'champ_invalide', champ: 'id' }, { status: 400 });
+  }
+  const empreinte = await empreinteDe(classe, id);
+  vu.empreinte = empreinte;
+  const stub = ns.get(objetId);
+  // A new request with no body and no header: never the caller's key.
+  const objet = new Request(`https://objet${REMISE_PREFIX}${action}`, { method: 'POST' });
+  if (action === 'effacer') return avecEmpreinte(await stub.fetch(objet), empreinte);
+  try {
+    return avecEmpreinte(await stub.fetch(objet), empreinte);
+  } catch (e) {
+    if (redemarrageRemiseConfirme(e)) return Response.json({ ok: true, redemarre: true, empreinte }, { status: 202 });
+    return Response.json({ ok: false, raison: 'redemarrage_non_confirme' }, { status: 503 });
+  }
+}
+
 /**
  * Every answer of this service but the liveness probe (GET /health) is
  * private — the book, a refusal, the preflight, the restore door — so no
@@ -242,7 +289,9 @@ function nePasGarder(res: Response, request: Request): Response {
 async function handle(request: Request, env: Env, vu: Vu): Promise<Response> {
   const url = new URL(request.url);
 
-  if (url.pathname.includes(RESTAURATION_PREFIX)) return Response.json({ error: 'not_found' }, { status: 404 });
+  if (url.pathname.includes(RESTAURATION_PREFIX) || url.pathname.includes(REMISE_PREFIX)) {
+    return Response.json({ error: 'not_found' }, { status: 404 });
+  }
   if (request.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: corsHeaders(request, env) });
   }
@@ -261,6 +310,7 @@ async function handle(request: Request, env: Env, vu: Vu): Promise<Response> {
     );
   }
   if (url.pathname === '/ops/restauration') return withCors(await restauration(request, env, vu), request, env);
+  if (url.pathname === '/ops/remise-a-zero') return withCors(await remiseAZero(request, env, vu), request, env);
   if (!(await authorized(request, env.PROTECTION_OPS_SECRET, env.PROTECTION_OPS_SECRET_NEXT))) {
     return withCors(unauthorized(), request, env);
   }
