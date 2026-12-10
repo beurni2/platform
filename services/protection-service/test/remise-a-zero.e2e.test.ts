@@ -270,7 +270,7 @@ async function standIn(book: Book, objectsOf: () => Promise<string[]>): Promise<
         res.writeHead(status, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(b));
       };
-      if (req.headers.authorization !== 'Bearer cf-token') return send({ success: false, errors: [{ code: 10000 }] }, 403);
+      if (req.headers.authorization !== 'Bearer test-cf-token') return send({ success: false, errors: [{ code: 10000 }] }, 403);
       if (u.pathname === '/accounts') return send({ success: true, result: Array.from({ length: stand.accounts }, (_, i) => ({ id: `acct${i}` })) });
       if (u.pathname === '/accounts/acct0/workers/durable_objects/namespaces') {
         return send({
@@ -325,7 +325,7 @@ describe('end to end: the workflow’s driver empties the live book through the 
       const spare = ns.idFromName('jamais-ecrit').toString();
       const stand = await standIn(book, async () => [id, spare]);
       const url = (await book.mf.ready).toString().replace(/\/$/, '');
-      const env = { CLOUDFLARE_API_TOKEN: 'cf-token', CF_API_BASE: stand.url, WORKER_SCRIPT: 'protection-service', CLASSES: '{"FONDS":"FondsDO"}' };
+      const env = { CLOUDFLARE_API_TOKEN: 'test-cf-token', CF_API_BASE: stand.url, WORKER_SCRIPT: 'protection-service', CLASSES: '{"FONDS":"FondsDO"}' };
 
       const compter = await drive('compter', env);
       expect(compter.code, compter.out).toBe(0);
@@ -357,7 +357,7 @@ describe('end to end: the workflow’s driver empties the live book through the 
       const id = await bookId(book);
       const stand = await standIn(book, async () => [id]);
       const url = (await book.mf.ready).toString().replace(/\/$/, '');
-      const env = { CLOUDFLARE_API_TOKEN: 'cf-token', CF_API_BASE: stand.url, WORKER_SCRIPT: 'protection-service', CLASSES: '{"FONDS":"FondsDO"}', BASE: url };
+      const env = { CLOUDFLARE_API_TOKEN: 'test-cf-token', CF_API_BASE: stand.url, WORKER_SCRIPT: 'protection-service', CLASSES: '{"FONDS":"FondsDO"}', BASE: url };
 
       const wrongKey = await drive('effacer', { ...env, CLE: OTHER, ATTENTE_PORTE_MS: '0' });
       expect(wrongKey.code).toBe(1);
