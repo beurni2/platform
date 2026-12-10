@@ -260,7 +260,7 @@ interface Stand {
 }
 
 /** Cloudflare's three reads, as the driver makes them (see the bounds above). */
-async function standIn(book: Book, objectsOf: () => Promise<string[]>): Promise<Stand> {
+async function standIn(book: Book, objectsOf: () => Promise<string[]>, flagFrozen = false): Promise<Stand> {
   const stand: { url: string; accounts: number; reads: string[] } = { url: '', accounts: 1, reads: [] };
   const server = createServer((req, res) => {
     void (async () => {
@@ -287,7 +287,8 @@ async function standIn(book: Book, objectsOf: () => Promise<string[]>): Promise<
         const ids = await objectsOf();
         // Paged one at a time, so the cursor road is walked.
         const at = Number(u.searchParams.get('cursor') ?? '0');
-        const page = ids.slice(at, at + 1).map((id) => ({ id, hasStoredData: h.claims > 0 || h.fund > 0 }));
+        // Frozen: as the live list behaved on 2026-12-10, still marking an object as holding data after its erase.
+        const page = ids.slice(at, at + 1).map((id) => ({ id, hasStoredData: flagFrozen || h.claims > 0 || h.fund > 0 }));
         return send({ success: true, result: page, result_info: { count: page.length, cursor: at + 1 < ids.length ? String(at + 1) : '' } });
       }
       if (u.pathname.startsWith('/accounts/acct0/workers/durable_objects/namespaces/ns-autre')) return send({ success: false, errors: [{ code: 1 }] }, 500);
@@ -345,6 +346,40 @@ describe('end to end: the workflow’s driver empties the live book through the 
       const again = await drive('effacer', { ...env, BASE: url, CLE });
       expect(again.code, again.out).toBe(0);
       expect(await holds(book)).toStrictEqual({ claims: 0, fund: 0 });
+    },
+    LIMIT,
+  );
+
+  it(
+    'Cloudflare’s list still marking erased objects: the run trusts each object’s own answer and says the list is behind; an object that appeared during the run stops it',
+    async () => {
+      const book = worker({ cle: CLE });
+      await openClaim(book, 'ord-test-1');
+      await declareFund(book);
+      const id = await bookId(book);
+      const ns = await book.mf.getDurableObjectNamespace('FONDS');
+      const later = ns.idFromName('ecrit-pendant').toString();
+      let lists = 0;
+      // The first list is the run's « before »; every later one also holds an object written while it ran.
+      const stand = await standIn(book, async () => (lists++ === 0 ? [id] : [id, later]), true);
+      const url = (await book.mf.ready).toString().replace(/\/$/, '');
+      const env = { CLOUDFLARE_API_TOKEN: 'test-cf-token', CF_API_BASE: stand.url, WORKER_SCRIPT: 'protection-service', CLASSES: '{"FONDS":"FondsDO"}', BASE: url, CLE };
+
+      const appeared = await drive('effacer', env);
+      expect(appeared.code, appeared.out).toBe(1);
+      expect(appeared.out).toContain('FONDS: 1 of 1 objects emptied and restarted');
+      expect(appeared.out).toContain('1 object(s) appeared while the run went');
+      expect(await holds(book), 'its own object was still emptied').toStrictEqual({ claims: 0, fund: 0 });
+
+      await openClaim(book, 'ord-test-2');
+      lists = 0;
+      const stale = await standIn(book, async () => [id], true);
+      const behind = await drive('effacer', { ...env, CF_API_BASE: stale.url });
+      expect(behind.code, behind.out).toBe(0);
+      expect(behind.out).toContain('FONDS after: 1 objects, 1 holding data');
+      expect(behind.out).toContain('every object answered that it was emptied');
+      expect(behind.out).not.toContain('protection-service: empty.');
+      expect(await holds(book), 'asked of the book: empty').toStrictEqual({ claims: 0, fund: 0 });
     },
     LIMIT,
   );
