@@ -5,6 +5,28 @@ decision, every safest-default applied on an open ⏳, every founder override.
 
 ---
 
+## 2026-12-11 · The fresh start: a count asks each object Cloudflare's list still marks what it holds, read only
+
+**Why.** Every erase run answered « emptied » for every object. Yet the four counts run 2026-12-11 16:00 UTC still found Cloudflare's list marking objects as holding data: the fund desk's 1 book, 3 Séra custody files and 235 Shop+ objects. The Shop+ figure had not moved in 16 hours, so a slow list no longer explained it alone, and no object count had grown, so nothing new was made. His card « Yes, check inside them » (17:04 UTC): add a read-only count to the door, release it, then ask each marked object.
+
+**What changed.**
+- *The door* (`POST /ops/remise-a-zero`, same one-run key) takes a third action, `lire`. The object lists its own key names (up to 1000) and whether it keeps a timer. Only the Worker sees the names: it answers counts (names, how many are the book's own housekeeping, more than 1000, timer) and the fingerprint. It writes nothing and empties nothing.
+- *The fund book's housekeeping* is its running-total notes (`total:committed`, `seq:closed`, `seq:build`, `build:*`). Found while building: opening the fund page of an emptied book writes them back. That is why the list marks the emptied book.
+- *The driver* `scripts/remise-a-zero.mjs` (the same file in all four repos): `compter` with the run's key asks every marked object. It prints, per book, how many hold nothing, only a timer, only their own housekeeping, or entries (« at least » when one holds more than 1000 names). Entries or a timer are a notice: effacer empties them. An object it cannot read turns the count red, because the count is then not complete.
+- *The workflow*: `compter` now also puts the one-run key (and takes it off), so every run writes two Worker versions. It needs `PROTECTION_BASE`, already set for effacer.
+
+**Evidence.** Red first: 2 of 11 failed on the old code. Fresh-start e2e 12/12 after the review fixes. Protection-service 17 files, 208 tests green before them. Typecheck and gate board green. Mutations caught, each with its anchor matched and the code restored: the driver's ask removed; `build:` dropped from the housekeeping rule. The ONE fresh-context verifier (four repos, read-only) found no blocker. Its important point is in the Shop+ journal (the reseller feed writes on waking). Its four minor points were handled once, never re-inspected:
+- a timer with no names is now its own line, counted in the notice;
+- « at least » appears when an object holds more than 1000 names;
+- the Séra header now says each run writes two versions;
+- tests are stronger: a second read answers the same counts, an unreadable object stops the count, and the housekeeping rule is pinned against claims, declarations and the journal.
+
+Not walked by a test: the timer-only line, because no class here keeps a timer with no names.
+
+**Still open.** Release the door (his tap), count with the key, erase again where entries show. Then remove the door and workflow in a follow-up.
+
+---
+
 ## 2026-12-11 · The fresh start: a key that has not reached every Cloudflare place yet is asked again, not counted as a refusal
 
 **Why.** The Séra erase (2026-12-11 00:49 UTC) put its one-time key, saw the door accept it once, then listed the books and began. The first 5 custody objects, asked within 3 seconds of that, answered 401: Cloudflare places not yet told the new key. They changed nothing; the other 12 custody and 7 parcel objects were emptied. The 5 counted as refusals, the custody step went red, and the logistics step after it was skipped. (Shop+ and Boutik+ list far more before starting, which gave the key time to spread.)

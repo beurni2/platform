@@ -49,11 +49,12 @@
  * THE FRESH-START DOOR (REMISE-A-ZERO-1): `POST /ops/remise-a-zero`, behind
  * its own key `REMISE_A_ZERO_CLE`, which the remise-a-zero workflow writes
  * for one run and always deletes. It empties one object, named by its
- * Cloudflare id, and restarts it. Every path holding `/__remise-a-zero/` is
+ * Cloudflare id, and restarts it, or (`lire`) counts what it holds without
+ * changing it. Every path holding `/__remise-a-zero/` is
  * answered 404 before anything else, for the same reason as above.
  */
 
-import { FondsDO, FONDS_BOOK_NAME } from './fund-do.js';
+import { estEntretienFonds, FondsDO, FONDS_BOOK_NAME } from './fund-do.js';
 import { writeLine, type Level } from './log.js';
 import {
   CLASSES_RESTAURATION,
@@ -69,6 +70,8 @@ import {
   REMISE_PREFIX,
   lireDemandeRemise,
   redemarrageRemiseConfirme,
+  resumerLecture,
+  type ClasseRemise,
 } from './remise-a-zero.js';
 
 export { FondsDO };
@@ -241,6 +244,9 @@ async function restauration(request: Request, env: Env, vu: Vu): Promise<Respons
   }
 }
 
+/** Per book, the keys it writes by itself (see `resumerLecture`). */
+const ENTRETIEN: Readonly<Record<ClasseRemise, (cle: string) => boolean>> = { FONDS: estEntretienFonds };
+
 async function remiseAZero(request: Request, env: Env, vu: Vu): Promise<Response> {
   // ONE key, no `_NEXT` twin: it lives for one workflow run, like the restore key.
   if (!(await authorized(request, env.REMISE_A_ZERO_CLE, undefined))) return unauthorized();
@@ -265,6 +271,12 @@ async function remiseAZero(request: Request, env: Env, vu: Vu): Promise<Response
   // A new request with no body and no header: never the caller's key.
   const objet = new Request(`https://objet${REMISE_PREFIX}${action}`, { method: 'POST' });
   if (action === 'effacer') return avecEmpreinte(await stub.fetch(objet), empreinte);
+  if (action === 'lire') {
+    const r = await stub.fetch(objet);
+    const resume = r.status === 200 ? resumerLecture(await r.json().catch(() => undefined), ENTRETIEN[classe]) : undefined;
+    if (resume === undefined) return Response.json({ ok: false, raison: 'lecture_illisible' }, { status: 502 });
+    return Response.json({ ok: true, lu: true, ...resume, empreinte }, { status: 200 });
+  }
   try {
     return avecEmpreinte(await stub.fetch(objet), empreinte);
   } catch (e) {

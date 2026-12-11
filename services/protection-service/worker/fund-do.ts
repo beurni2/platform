@@ -93,6 +93,17 @@ const CLOSED_PREFIX = 'closed:';
 const SEQ_CLOSED = 'seq:closed';
 const BUILD_PREFIX = 'build:';
 const SEQ_BUILD = 'seq:build';
+
+/**
+ * The keys the book writes by itself, never a claim or a declaration: the
+ * running total, the closing counter and the note of each build. Reading the
+ * fund view of an EMPTY book builds them (seen live: the fresh-start count of
+ * 2026-12-11 found the emptied book marked again after the fund page was
+ * opened). The fresh-start door's `lire` counts them apart.
+ */
+export function estEntretienFonds(cle: string): boolean {
+  return cle === TOTAL || cle === SEQ_CLOSED || cle === SEQ_BUILD || cle.startsWith(BUILD_PREFIX);
+}
 /** Storage's batch limit: at most 128 keys per multi-key get or put. */
 const BATCH = 128;
 const PAGE_DEFAULT = 20;
