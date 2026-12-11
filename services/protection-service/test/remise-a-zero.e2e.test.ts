@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Miniflare } from 'miniflare';
 import { afterAll, describe, expect, it } from 'vitest';
-import { FONDS_BOOK_NAME } from '../worker/fund-do.js';
+import { FONDS_BOOK_NAME, estEntretienFonds } from '../worker/fund-do.js';
 
 /**
  * THE FRESH START (founder's card 2026-12-10, « All three apps and the fund
@@ -151,7 +151,7 @@ describe('the fresh-start door opens only with its own key, and reaches nothing 
         const book = worker(keys);
         const real = await bookId(book);
         for (const headers of [{}, bearer(OTHER), { Authorization: 'Bearer ' }, bearer(OPS_KEY), bearer(RESTORE_KEY), ...(keys.cle === CLE ? [] : [bearer(CLE)])]) {
-          for (const action of ['effacer', 'redemarrer']) {
+          for (const action of ['effacer', 'redemarrer', 'lire']) {
             for (const target of [id, real]) {
               expect(await door(book, headers, { classe: 'FONDS', id: target, action }), `${JSON.stringify(keys)} ${JSON.stringify(headers)} ${action}`).toStrictEqual(REFUSED);
             }
@@ -220,6 +220,53 @@ describe('the fresh-start door opens only with its own key, and reaches nothing 
     },
     LIMIT,
   );
+});
+
+describe('lire changes nothing and says, as counts only, what the book holds', () => {
+  it(
+    'a full book answers its entries; the book is unchanged; once emptied it answers nothing, and after the fund page is read only the book’s own running-total keys — no key name ever leaves the Worker',
+    async () => {
+      const book = worker({ cle: CLE });
+      await openClaim(book, 'ord-test-1');
+      await openClaim(book, 'ord-test-2');
+      await declareFund(book);
+      const id = await bookId(book);
+      const avant = await holds(book);
+
+      const plein = await door(book, bearer(CLE), { classe: 'FONDS', id, action: 'lire' });
+      expect(plein.status, JSON.stringify(plein.body)).toBe(200);
+      const b = plein.body as Record<string, unknown>;
+      expect(Object.keys(b).sort()).toStrictEqual(['alarme', 'cles', 'empreinte', 'entretien', 'lu', 'ok', 'plus']);
+      expect(b).toMatchObject({ ok: true, lu: true, plus: false, alarme: false, empreinte: empreinte('FONDS', id) });
+      expect((b.cles as number) - (b.entretien as number), 'two claims and a declared fund are entries').toBeGreaterThanOrEqual(3);
+      expect(await holds(book), 'lire wrote nothing and erased nothing').toStrictEqual(avant);
+      // Asked again, the book answers the same counts: the first read added no key and took none away.
+      expect(await door(book, bearer(CLE), { classe: 'FONDS', id, action: 'lire' })).toStrictEqual(plein);
+      // Counts and the fingerprint only: no string in the answer but those the door itself makes.
+      expect(Object.values(b).filter((v) => typeof v === 'string')).toStrictEqual([empreinte('FONDS', id)]);
+
+      expect((await door(book, bearer(CLE), { classe: 'FONDS', id, action: 'effacer' })).status).toBe(200);
+      expect((await door(book, bearer(CLE), { classe: 'FONDS', id, action: 'redemarrer' })).status).toBe(202);
+      expect(await door(book, bearer(CLE), { classe: 'FONDS', id, action: 'lire' })).toStrictEqual({
+        status: 200,
+        body: { ok: true, lu: true, cles: 0, entretien: 0, plus: false, alarme: false, empreinte: empreinte('FONDS', id) },
+      });
+      // The console opens the fund page of the empty book: the book builds its running total (seen live, 2026-12-11).
+      expect(await holds(book)).toStrictEqual({ claims: 0, fund: 0 });
+      const relu = await door(book, bearer(CLE), { classe: 'FONDS', id, action: 'lire' });
+      expect(relu.status).toBe(200);
+      const r = relu.body as { cles: number; entretien: number };
+      expect(r.cles, 'the read wrote the book’s own keys').toBeGreaterThan(0);
+      expect(r.entretien, 'every one of them is housekeeping').toBe(r.cles);
+    },
+    LIMIT,
+  );
+
+  it('the housekeeping rule names only the running-total keys, never a claim, a declaration or the journal', () => {
+    for (const cle of ['total:committed', 'seq:closed', 'seq:build', 'build:0001']) expect(estEntretienFonds(cle), cle).toBe(true);
+    for (const cle of ['claim:ord-1', 'decl:0001', 'journal:0001', 'seq:decl', 'seq:journal', 'consumed:x', 'open:ord-1', 'closed:ord-1', 'solvency:last', 'total:', 'build'])
+      expect(estEntretienFonds(cle), cle).toBe(false);
+  });
 });
 
 describe('effacer empties the whole book and restarts it', () => {
@@ -380,6 +427,53 @@ describe('end to end: the workflow’s driver empties the live book through the 
       expect(behind.out).toContain('every object answered that it was emptied');
       expect(behind.out).not.toContain('protection-service: empty.');
       expect(await holds(book), 'asked of the book: empty').toStrictEqual({ claims: 0, fund: 0 });
+    },
+    LIMIT,
+  );
+
+  it(
+    'compter with the run’s key asks every object the list marks: it says which still hold entries and changes nothing; after effacer the same marks read as holding nothing',
+    async () => {
+      const book = worker({ cle: CLE });
+      await openClaim(book, 'ord-test-1');
+      await declareFund(book);
+      const id = await bookId(book);
+      // Frozen: the list marks the book whatever it holds, as the live list did for hours on 2026-12-11.
+      const stand = await standIn(book, async () => [id], true);
+      const url = (await book.mf.ready).toString().replace(/\/$/, '');
+      const env = { CLOUDFLARE_API_TOKEN: 'test-cf-token', CF_API_BASE: stand.url, WORKER_SCRIPT: 'protection-service', CLASSES: '{"FONDS":"FondsDO"}', BASE: url, CLE };
+
+      const plein = await drive('compter', env);
+      expect(plein.code, plein.out).toBe(0);
+      expect(plein.out).toMatch(/FONDS asked one by one: of 1 marked, 0 hold nothing, 0 hold only their own housekeeping, 1 hold entries \([1-9][0-9]* in all\)/);
+      expect(plein.out).toContain('1 object(s) the list marks still hold entries');
+      expect(plein.out, 'no object id is printed').not.toContain(id);
+      expect((await holds(book)).claims, 'compter changed nothing').toBe(1);
+
+      const effacer = await drive('effacer', env);
+      expect(effacer.code, effacer.out).toBe(0);
+      const ns = await book.mf.getDurableObjectNamespace('FONDS');
+      const jamais = ns.idFromName('jamais-ecrit').toString();
+      // The emptied book (whose fund page the stand-in reads, as the console did) and an object that never held anything.
+      const stand2 = await standIn(book, async () => [id, jamais], true);
+      const vide = await drive('compter', { ...env, CF_API_BASE: stand2.url });
+      expect(vide.code, vide.out).toBe(0);
+      expect(vide.out).toContain('protection-service · FONDS before: 2 objects, 2 holding data');
+      expect(vide.out).toContain('FONDS asked one by one: of 2 marked, 1 hold nothing, 1 hold only their own housekeeping, 0 hold entries (0 in all)');
+      expect(await holds(book)).toStrictEqual({ claims: 0, fund: 0 });
+
+      // An object the door cannot read (here an id this book never made) stops the count: it is not complete.
+      const stand3 = await standIn(book, async () => [id, 'f'.repeat(64)], true);
+      const rate = await drive('compter', { ...env, CF_API_BASE: stand3.url });
+      expect(rate.code, rate.out).toBe(1);
+      expect(rate.out).toContain('FONDS asked one by one: of 2 marked, 0 hold nothing, 1 hold only their own housekeeping, 0 hold entries (0 in all), 1 could not be read');
+      expect(rate.out).toContain('1 object(s) could not be read, so this count is not complete');
+      expect(await holds(book)).toStrictEqual({ claims: 0, fund: 0 });
+
+      // Without the key, compter only counts, as before.
+      const seul = await drive('compter', { CLOUDFLARE_API_TOKEN: 'test-cf-token', CF_API_BASE: stand.url, WORKER_SCRIPT: 'protection-service', CLASSES: '{"FONDS":"FondsDO"}' });
+      expect(seul.code, seul.out).toBe(0);
+      expect(seul.out).not.toContain('asked one by one');
     },
     LIMIT,
   );
