@@ -385,6 +385,51 @@ describe('end to end: the workflow’s driver empties the live book through the 
   );
 
   it(
+    'a key some Cloudflare places do not know yet (401 just after the door opened) is asked again, never counted as a refusal',
+    async () => {
+      const book = worker({ cle: CLE });
+      await openClaim(book, 'ord-test-1');
+      const id = await bookId(book);
+      const stand = await standIn(book, async () => [id]);
+      const url = (await book.mf.ready).toString().replace(/\/$/, '');
+      // In front of the real door: the first two asks that name an object get the 401 of a place
+      // still on the old key list (seen live on Séra, 2026-12-11); everything else goes through.
+      let refused = 0;
+      const front = createServer((req, res) => {
+        const parts: Buffer[] = [];
+        req.on('data', (c: Buffer) => parts.push(c));
+        req.on('end', () => {
+          void (async () => {
+            const body = Buffer.concat(parts).toString();
+            if (body.includes('"classe"') && refused < 2) {
+              refused += 1;
+              res.writeHead(401, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify({ error: 'unauthorized' }));
+              return;
+            }
+            const r = await fetch(`${url}${req.url ?? '/'}`, { method: req.method, headers: { Authorization: String(req.headers.authorization ?? ''), 'Content-Type': 'application/json' }, body: req.method === 'POST' ? body : undefined });
+            res.writeHead(r.status, { 'Content-Type': 'application/json' });
+            res.end(await r.text());
+          })();
+        });
+      });
+      servers.push(front);
+      await new Promise<void>((r) => front.listen(0, '127.0.0.1', () => r()));
+      const addr = front.address();
+      if (addr === null || typeof addr === 'string') throw new Error('no address');
+      const env = { CLOUDFLARE_API_TOKEN: 'test-cf-token', CF_API_BASE: stand.url, WORKER_SCRIPT: 'protection-service', CLASSES: '{"FONDS":"FondsDO"}', BASE: `http://127.0.0.1:${addr.port}`, CLE, ATTENTE_CLE_MS: '20000' };
+
+      const run = await drive('effacer', env);
+      expect(refused, 'the stand-in did refuse twice').toBe(2);
+      expect(run.code, run.out).toBe(0);
+      expect(run.out).toContain('FONDS: 1 of 1 objects emptied and restarted');
+      expect(run.out).not.toContain('answered 401');
+      expect(await holds(book), 'asked of the book: empty').toStrictEqual({ claims: 0, fund: 0 });
+    },
+    LIMIT,
+  );
+
+  it(
     'a wrong door key, a key that reaches two accounts or a missing book stop the run before anything is emptied',
     async () => {
       const book = worker({ cle: CLE });
