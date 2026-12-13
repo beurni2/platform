@@ -5,6 +5,28 @@ decision, every safest-default applied on an open ⏳, every founder override.
 
 ---
 
+## 2026-12-13 · The fresh start is over: the erase door, its run and its driver are removed
+
+**Why.** The fresh start ended 2026-12-13 00:14 UTC. The last count (his taps 2026-12-11 22:37 UTC here) found the one book Cloudflare's list still marked holding nothing. His card « Yes, remove them » (2026-12-13 16:25 UTC): take the door and its run out of all four apps, then merge and release with his taps.
+
+**What changed.**
+- Removed: the door `POST /ops/remise-a-zero`, the book's internal path, `worker/remise-a-zero.ts`, the workflow `.github/workflows/remise-a-zero.yml`, the driver `scripts/remise-a-zero.mjs` and its test. The book's housekeeping rule, used only by the door, went with it. `worker/fund-do.ts` and `worker/index.ts` are byte for byte what they were at aa90481, before the door; no other change touched them in between.
+- New test `test/remise-a-zero-retiree.e2e.test.ts`, against the real bundle. The old one-run key is still set on the Worker.
+  - Every action at the old address answers exactly what an address that never existed answers. This holds with the old key, the fund key and the restore key.
+  - The book's object, asked directly at the path the door used inside it, answers like a path that never existed.
+  - The claim made first is still there.
+  - The workflow and driver files are gone.
+
+**Evidence.**
+- Red first: on the door code the old key opened the door (200 vs 401). After the removal the test passes.
+- Mutation, caught: a handler for one action put back inside the book only. Anchor matched once, code restored.
+- Suites: protection-service 17 files, 199 tests, and ops-console 87, all green. The strengthened test passes 2/2. Typecheck and gate board are green.
+- The ONE fresh-context verifier (four repos, read only) found no blocker. Nothing of the door is left anywhere, and every reverted file equals its pre-door version. Its points on the new tests were handled once and never re-inspected. Here: the inner path had been asked with one action only; now all three are asked, the object is asked directly, and the restore key is in the sweep.
+
+**Still open.** Merge, then protection-deploy from main (his tap). The `REMISE_A_ZERO_CLE` secret was taken off the Worker at the end of every run, so nothing is left to remove in Cloudflare.
+
+---
+
 ## 2026-12-11 · The fresh start: a count asks each object Cloudflare's list still marks what it holds, read only
 
 **Why.** Every erase run answered « emptied » for every object. Yet the four counts run 2026-12-11 16:00 UTC still found Cloudflare's list marking objects as holding data: the fund desk's 1 book, 3 Séra custody files and 235 Shop+ objects. The Shop+ figure had not moved in 16 hours, so a slow list no longer explained it alone, and no object count had grown, so nothing new was made. His card « Yes, check inside them » (17:04 UTC): add a read-only count to the door, release it, then ask each marked object.
