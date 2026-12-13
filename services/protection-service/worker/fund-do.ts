@@ -75,7 +75,6 @@ import {
   type ClaimState,
 } from '../src/fund-core.js';
 import { RESTAURATION_PREFIX, repondreRestauration } from './restauration.js';
-import { REMISE_PREFIX, repondreRemise } from './remise-a-zero.js';
 
 export const FONDS_BOOK_NAME = 'fonds-de-protection';
 export const FONDS_ACTOR = 'ops:protection:fondateur';
@@ -93,17 +92,6 @@ const CLOSED_PREFIX = 'closed:';
 const SEQ_CLOSED = 'seq:closed';
 const BUILD_PREFIX = 'build:';
 const SEQ_BUILD = 'seq:build';
-
-/**
- * The keys the book writes by itself, never a claim or a declaration: the
- * running total, the closing counter and the note of each build. Reading the
- * fund view of an EMPTY book builds them (seen live: the fresh-start count of
- * 2026-12-11 found the emptied book marked again after the fund page was
- * opened). The fresh-start door's `lire` counts them apart.
- */
-export function estEntretienFonds(cle: string): boolean {
-  return cle === TOTAL || cle === SEQ_CLOSED || cle === SEQ_BUILD || cle.startsWith(BUILD_PREFIX);
-}
 /** Storage's batch limit: at most 128 keys per multi-key get or put. */
 const BATCH = 128;
 const PAGE_DEFAULT = 20;
@@ -257,7 +245,6 @@ export class FondsDO {
     const method = request.method.toUpperCase();
 
     if (path.startsWith(RESTAURATION_PREFIX)) return repondreRestauration(this.state, request);
-    if (path.startsWith(REMISE_PREFIX)) return repondreRemise(this.state, request);
     if (method === 'POST' && path === '/claims') return this.openClaim(request);
     const advanceMatch = /^\/claims\/([^/]+)\/advance$/.exec(path);
     if (method === 'POST' && advanceMatch !== null) {
